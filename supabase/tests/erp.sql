@@ -10803,15 +10803,72 @@ select pg_temp.erro_igual($$select api.criar_centro('Galho', array[pg_temp.nat('
   'Só se liberam naturezas ativas do último nível', 'centro novo: natureza que não é do último nível não se libera');
 select pg_temp.erro_igual($$select api.criar_centro(' marketing ', (select a from cd_nat), null)$$,
   'Já existe um centro de custo com este nome', 'centro novo: nome repetido (sem olhar maiúscula) é recusado');
-select api.criar_centro('  Consórcios  ', (select b from cd_nat), array[:'ne_vm'::uuid]) as cd_c \gset
+select pg_temp.erro_igual(format($$select api.criar_centro('Sem motivo', (select a from cd_nat), array[%L::uuid])$$, :'ne_vm'),
+  'Diga o motivo do pedido para ligar o centro no núcleo', 'centro novo: o administrador pede a ligação nos núcleos com motivo');
+select api.criar_centro('  Consórcios  ', (select b from cd_nat), array[:'ne_vm'::uuid], 'Cartas da Caixa') as cd_c \gset
 select pg_temp.ok((select nome = 'Consórcios' and ativo from erp.centros_custo where id = :'cd_c')
                   and (select count(*) = 2 from erp.naturezas_liberadas where centro_custo_id = :'cd_c' and divisao_id is null)
-                  and erp.centro_ligado(:'ne_vm', :'cd_c') and not erp.centro_ligado(:'ne_corp', :'cd_c'),
-  'centro novo: nasce com o nome sem espaços, as naturezas marcadas e ligado só no núcleo escolhido');
-select api.ligar_centro(:'cd_c', :'ne_corp', true);
-select api.ligar_centro(:'cd_c', :'ne_vm', false);
-select pg_temp.ok(erp.centro_ligado(:'ne_corp', :'cd_c') and not erp.centro_ligado(:'ne_vm', :'cd_c'),
-  'centro: liga num núcleo e desliga em outro');
+                  and not erp.centro_ligado(:'ne_vm', :'cd_c')
+                  and exists (select 1 from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                                and dados->>'centro_custo_id' = :'cd_c' and dados->>'nucleo_economico_id' = :'ne_vm'),
+  'centro novo (S-146): nasce com o nome sem espaços e as naturezas, e a ligação no núcleo fica pedida, não ligada');
+select pg_temp.ok(api.ligar_centro(:'cd_c', :'ne_corp', true, 'Também no corporativo') = 'pendente'
+                  and not erp.centro_ligado(:'ne_corp', :'cd_c'),
+  'ligar centro (S-146): o pedido do administrador fica pendente');
+select pg_temp.falha(format($$insert into erp.nucleo_centros values (%L, %L, true)$$, :'ne_loja', :'cd_c'),
+  'ligar centro (S-146): o administrador não liga direto na tabela');
+select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, true, 'de novo')$$, :'cd_c', :'ne_corp'),
+  'Já há um pedido pendente para ligar este centro neste núcleo', 'ligar centro: o mesmo pedido pendente não se repete');
+select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L, 'ligado', false), 'x')$$, :'ne_loja', :'cd_c'),
+  'O pedido só liga o centro no núcleo; desligar é direto', 'ligar centro: o pedido direto sem ligado é recusado');
+select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L), 'x')$$, :'ne_loja', :'cd_c'),
+  'O pedido só liga o centro no núcleo; desligar é direto', 'ligar centro: o pedido direto sem dizer ligado é recusado');
+select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L, 'ligado', true, 'outra', 1), 'x')$$, :'ne_loja', :'cd_c'),
+  'O pedido de centro no núcleo só leva o núcleo, o centro e ligado', 'ligar centro: o pedido direto com outra chave é recusado');
+select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'excluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L), 'x')$$, :'ne_vm', :'cd_c'),
+  'O vínculo do centro com o núcleo não se apaga; desligue', 'ligar centro: o pedido de apagar é recusado');
+select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', gen_random_uuid(), 'ligado', true), 'x')$$, :'ne_corp'),
+  'Centro de custo não encontrado (ou desativado)', 'ligar centro: o pedido com centro que não existe é recusado');
+select pg_temp.ok((select p->>'tabela' = 'nucleo_centros' and not (p->>'posso_decidir')::boolean
+                     from api.centros_arvore() j, jsonb_array_elements(j->'pedidos') p
+                    where p->'dados'->>'nucleo_economico_id' = :'ne_corp' and p->'dados'->>'centro_custo_id' = :'cd_c'),
+  'ligar centro: o pedido aparece na árvore para quem pediu, sem poder decidir');
+-- quem ganha com a ligação não aprova
+select pg_temp.sis();
+insert into erp.centro_aprovadores (centro_custo_id, user_id) values (:'cd_c', :'diretor2');
+select pg_temp.volta();
+select pg_temp.como(:'diretor2');
+select pg_temp.erro_igual(format($$select api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente' and dados->>'nucleo_economico_id' = %L and dados->>'centro_custo_id' = %L), true, null)$$, :'ne_vm', :'cd_c'),
+  'Quem ganha acesso com a mudança não a aprova', 'ligar centro: o gestor da área do centro não aprova a ligação');
+select pg_temp.sis();
+delete from erp.centro_aprovadores where centro_custo_id = :'cd_c';
+select pg_temp.volta();
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                    and dados->>'nucleo_economico_id' = :'ne_vm' and dados->>'centro_custo_id' = :'cd_c'), true, null) = 'aplicada',
+  'ligar centro: o aprovador de acesso aprova e o pedido é aplicado');
+select pg_temp.ok(erp.centro_ligado(:'ne_vm', :'cd_c'), 'ligar centro: aprovado, o centro passa a valer no núcleo');
+-- o pedido que ficou velho (a linha nasceu no meio do caminho) não trava: fica obsoleto
+select pg_temp.como(:'diretor');
+insert into erp.nucleo_centros values (:'ne_corp', :'cd_c', true);
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                    and dados->>'nucleo_economico_id' = :'ne_corp' and dados->>'centro_custo_id' = :'cd_c'), true, null) = 'obsoleta',
+  'ligar centro: aprovar o pedido de uma ligação que já existe o deixa obsoleto, sem erro');
+-- desligar é direto; religar volta a ser pedido; o master liga na hora
+select pg_temp.como(:'ti');
+select api.ligar_centro(:'cd_c', :'ne_vm', false) as cd_l1 \gset
+select pg_temp.ok(:'cd_l1' = 'aplicada' and not erp.centro_ligado(:'ne_vm', :'cd_c'),
+  'desligar centro: o administrador desliga na hora');
+select pg_temp.ok(api.ligar_centro(:'cd_c', :'ne_vm', true, 'Volta a valer') = 'pendente' and not erp.centro_ligado(:'ne_vm', :'cd_c'),
+  'religar centro: volta a ser pedido');
+select api.cancelar_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                                      and dados->>'nucleo_economico_id' = :'ne_vm' and dados->>'centro_custo_id' = :'cd_c'));
+select pg_temp.como(:'diretor');
+select api.ligar_centro(:'cd_c', :'ne_vm', true) as cd_l2 \gset
+select pg_temp.ok(:'cd_l2' = 'aplicada' and erp.centro_ligado(:'ne_vm', :'cd_c'),
+  'ligar centro: o master liga na hora, sem motivo');
+select pg_temp.como(:'ti');
 select api.alterar_centro(:'cd_c', 'Consórcios BKM', null);
 select pg_temp.erro_igual(format($$select api.alterar_centro(%L, 'Obra', null)$$, :'cd_c'),
   'Já existe um centro de custo com este nome', 'centro: não se renomeia para o nome de outro');

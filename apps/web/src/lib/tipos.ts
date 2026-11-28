@@ -164,7 +164,8 @@ export interface ArvoreCentros {
   centros: { id: string; nome: string; ativo: boolean; nucleos: string[]; naturezas: string[] }[];
   divisoes: { id: string; centro: string; mae: string | null; nome: string; ativa: boolean; nivel: number; naturezas: string[] }[];
   pedidos: {
-    id: string; operacao: 'incluir' | 'alterar'; dados: { id: string; nome?: string; ativa?: boolean; centro_custo_id?: string; mae_id?: string | null };
+    id: string; tabela: 'divisoes' | 'nucleo_centros'; operacao: 'incluir' | 'alterar';
+    dados: { id: string; nome?: string; ativa?: boolean; centro_custo_id?: string; mae_id?: string | null; nucleo_economico_id?: string; ligado?: boolean };
     antes: { nome: string; ativa: boolean } | null; motivo: string; pedida_por: string | null; meu: boolean; pedida_em: string;
     minimo: number; votos: number; posso_decidir: boolean;
   }[];

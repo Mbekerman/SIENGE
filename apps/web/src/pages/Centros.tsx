@@ -17,6 +17,8 @@ type Arv = ArvoreCentros;
 type Div = Arv['divisoes'][number];
 type Cen = Arv['centros'][number];
 type Ped = Arv['pedidos'][number];
+/** Os pedidos de divisão (os de ligar centro em núcleo ficam no quadro dos núcleos). */
+const pedDiv = (a: Arv) => a.pedidos.filter(p => p.tabela === 'divisoes');
 /** Um nó da árvore: o centro (divisao nula) ou uma divisão. */
 type No = { centro: Cen; div: Div | null };
 
@@ -50,7 +52,7 @@ export function Centros() {
     const cd = d && a.centros.find(x => x.id === d.centro);
     return d && cd ? { centro: cd, div: d } : null;
   }, [a, pg.id]);
-  const ped = a && pg.id ? a.pedidos.find(p => p.id === pg.id) : undefined;
+  const ped = a && pg.id ? pedDiv(a).find(p => p.id === pg.id) : undefined;
 
   // a busca acha o centro pelo nome dele ou de qualquer divisão
   const visivel = (c: Cen) => !pg.busca || acha(pg.busca, c.nome) || a!.divisoes.some(d => d.centro === c.id && acha(pg.busca, d.nome));
@@ -94,7 +96,7 @@ function Tronco({ a, c, sel, abrir, busca }: { a: Arv; c: Cen; sel?: string; abr
   const [ab, setAb] = useState(true);
   const nat = naturezasDe(a, c.id, null, c.naturezas).size;
   const ndiv = a.divisoes.filter(d => d.centro === c.id && d.ativa).length;
-  const pend = a.pedidos.filter(p => p.operacao === 'incluir' && !p.dados.mae_id && p.dados.centro_custo_id === c.id);
+  const pend = pedDiv(a).filter(p => p.operacao === 'incluir' && !p.dados.mae_id && p.dados.centro_custo_id === c.id);
   return (
     <section className={`f-g cd-tr ${ab ? 'ab' : ''}`}>
       <div className={`cd-l cd-c ${sel === c.id ? 'sel' : ''}`}>
@@ -119,8 +121,8 @@ function Tronco({ a, c, sel, abrir, busca }: { a: Arv; c: Cen; sel?: string; abr
 function Galho({ a, d, sel, abrir, busca }: { a: Arv; d: Div; sel?: string; abrir: (id: string) => void; busca: string }) {
   const [ab, setAb] = useState(true);
   const filhos = filhosDe(a, d.centro, d.id);
-  const pend = a.pedidos.filter(p => p.operacao === 'incluir' && p.dados.mae_id === d.id);
-  const mud = a.pedidos.filter(p => p.operacao === 'alterar' && p.dados.id === d.id);
+  const pend = pedDiv(a).filter(p => p.operacao === 'incluir' && p.dados.mae_id === d.id);
+  const mud = pedDiv(a).filter(p => p.operacao === 'alterar' && p.dados.id === d.id);
   const nat = naturezasDe(a, d.centro, d.id, d.naturezas).size;
   const tem = filhos.length + pend.length > 0;
   const folha = !filhos.some(f => f.ativa);
@@ -169,7 +171,7 @@ function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; 
   const filhosAtivos = ativosDe(a, c.id, d?.id ?? null);
   const folha = !filhosAtivos.length;
   const propria = d ? d.naturezas : c.naturezas;
-  const pedidos = d ? a.pedidos.filter(p => p.operacao === 'alterar' && p.dados.id === d.id) : [];
+  const pedidos = d ? pedDiv(a).filter(p => p.operacao === 'alterar' && p.dados.id === d.id) : [];
   const podeNome = d ? a.pode.divisao : a.pode.centro;
   const [aviso, setAviso] = useState('');
 
@@ -322,20 +324,50 @@ function ArvoreNat({ a, marcadas, mudar, so }: { a: Arv; marcadas: Set<string>; 
   );
 }
 
-/** Os núcleos em que o centro vale: liga e desliga na hora. */
+/** Os núcleos em que o centro vale. Ligar libera lançamento: o master liga na hora, os outros pedem e esperam a
+ *  aprovação (S-146). Desligar é na hora. */
 function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void }) {
-  const ligar = useMutation({ mutationFn: (x: { n: string; on: boolean }) => rpc('ligar_centro', { p_centro: c.id, p_nucleo: x.n, p_ligado: x.on }), onSuccess: recarregar });
+  const [pedir, setPedir] = useState<string | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const ligar = useMutation({
+    mutationFn: (x: { n: string; on: boolean; motivo?: string }) => rpc<string>('ligar_centro', { p_centro: c.id, p_nucleo: x.n, p_ligado: x.on, p_motivo: x.motivo ?? null }),
+    onSuccess: () => { setPedir(null); setMotivo(''); recarregar(); },
+  });
+  const pend = a.pedidos.filter(p => p.tabela === 'nucleo_centros' && p.dados.centro_custo_id === c.id);
+  const nomeNuc = (id?: string) => a.nucleos.find(n => n.id === id)?.nome ?? 'núcleo';
+  const marcar = (n: string, on: boolean) => {
+    if (!on || a.pode.na_hora) { ligar.mutate({ n, on }); return; }
+    setPedir(n); setMotivo('');
+  };
   return (
     <Secao t={`Núcleos em que vale (${c.nucleos.length} de ${a.nucleos.length})`}>
       {ligar.error && <Alerta c="cr" t={mensagemErro(ligar.error)} />}
       <div className="cd-nuc">
-        {a.nucleos.map(n => (
-          <label key={n.id} className="cd-ck">
-            {a.pode.centro && <input type="checkbox" checked={c.nucleos.includes(n.id)} disabled={ligar.isPending} onChange={e => ligar.mutate({ n: n.id, on: e.target.checked })} />}
-            {(a.pode.centro || c.nucleos.includes(n.id)) && <><span>{n.nome}</span>{n.empresa && n.empresa !== n.nome && <span className="sec peq">{n.empresa}</span>}</>}
-          </label>
-        ))}
+        {a.nucleos.map(n => {
+          const ped = pend.some(p => p.dados.nucleo_economico_id === n.id);
+          return (
+            <label key={n.id} className="cd-ck">
+              {a.pode.centro && <input type="checkbox" checked={c.nucleos.includes(n.id) || ped || pedir === n.id} disabled={ligar.isPending || ped}
+                onChange={e => { if (pedir === n.id && !e.target.checked) { setPedir(null); return; } marcar(n.id, e.target.checked); }} />}
+              {(a.pode.centro || c.nucleos.includes(n.id)) && <><span>{n.nome}</span>{n.empresa && n.empresa !== n.nome && <span className="sec peq">{n.empresa}</span>}</>}
+              {ped && <Chip t="Aguardando aprovação" c="at" />}
+            </label>
+          );
+        })}
       </div>
+      {pedir && (
+        <div className="cd-ped">
+          <div><b>Ligar em “{nomeNuc(pedir)}”</b></div>
+          <input className="lt-in" autoFocus maxLength={200} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Motivo, para quem vai aprovar"
+            onKeyDown={e => { if (e.key === 'Enter' && motivo.trim()) ligar.mutate({ n: pedir, on: true, motivo }); if (e.key === 'Escape') setPedir(null); }} />
+          <span className="sec peq">Ligar o centro num núcleo libera lançamento nele, por isso passa por aprovação.</span>
+          <div className="cd-ped-b">
+            <button className="btn sm p" disabled={!motivo.trim() || ligar.isPending} onClick={() => ligar.mutate({ n: pedir, on: true, motivo })}>Pedir ligação</button>
+            <button className="btn t sm" onClick={() => setPedir(null)}>Cancelar</button>
+          </div>
+        </div>
+      )}
+      {pend.map(p => <PedidoLinha key={p.id} p={p} texto={`Ligar em “${nomeNuc(p.dados.nucleo_economico_id)}”`} />)}
       <p className="sec peq">Desligar não apaga o que já foi lançado; só impede lançamento novo no núcleo.</p>
     </Secao>
   );
@@ -350,7 +382,7 @@ function textoPedido(p: Ped) {
   return p.dados.ativa ? 'Reativar' : 'Desativar';
 }
 
-function PedidoLinha({ p }: { p: Ped }) {
+function PedidoLinha({ p, texto }: { p: Ped; texto?: string }) {
   const recarregar = useRecarregar();
   const [just, setJust] = useState<string | null>(null);
   const decidir = useMutation({ mutationFn: (sim: boolean) => rpc<string>('decidir_pedido_divisao', { p_pedido: p.id, p_aprova: sim, p_justificativa: sim ? null : just }), onSuccess: recarregar });
@@ -358,7 +390,7 @@ function PedidoLinha({ p }: { p: Ped }) {
   const erro = decidir.error ?? cancelar.error;
   return (
     <div className="cd-ped">
-      <div><b>{textoPedido(p)}</b> <Chip t="Aguardando aprovação" c="at" /></div>
+      <div><b>{texto ?? textoPedido(p)}</b> <Chip t="Aguardando aprovação" c="at" /></div>
       <div className="sec peq">{p.meu ? 'Você pediu' : `${p.pedida_por ?? 'Alguém'} pediu`} · {p.motivo} · {p.votos} de {p.minimo} {p.minimo === 1 ? 'aprovação' : 'aprovações'}</div>
       {erro && <span className="lt-erro">{mensagemErro(erro)}</span>}
       {just != null && <textarea className="lt-in" rows={2} autoFocus placeholder="Por que recusa?" value={just} onChange={e => setJust(e.target.value)} />}
@@ -421,11 +453,11 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
   const falta: string[] = [];
   if (!nome.trim()) falta.push('o nome');
   if (origem === 'copiar' ? !de : !lista().length) falta.push('as naturezas');
-  if (!centro && !a.pode.na_hora && !motivo.trim()) falta.push('o motivo');
+  if ((!centro || nucs.size > 0) && !a.pode.na_hora && !motivo.trim()) falta.push('o motivo');
 
   const enviar = useMutation({
     mutationFn: async (): Promise<{ id: string | null; pendente: boolean }> => {
-      if (centro) return { id: await rpc<string>('criar_centro', { p_nome: nome, p_naturezas: lista(), p_nucleos: [...nucs] }), pendente: false };
+      if (centro) return { id: await rpc<string>('criar_centro', { p_nome: nome, p_naturezas: lista(), p_nucleos: [...nucs], p_motivo: motivo || null }), pendente: false };
       const dados: Record<string, unknown> = { nome, ...(mae ? { mae_id: mae } : { centro_custo_id: cDe!.id }) };
       if (origem === 'copiar') dados.copiar_de = de; else dados.naturezas = lista();
       const r = await rpc<{ situacao: string; divisao: string; pedido: string }>('pedir_divisao', { p_operacao: 'incluir', p_dados: dados, p_motivo: motivo || null });
@@ -486,13 +518,14 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
               </label>
             ))}
           </div>
+          {!a.pode.na_hora && nucs.size > 0 && <p className="sec peq">O centro nasce na hora; a ligação em cada núcleo libera lançamento e por isso espera a aprovação.</p>}
         </Secao>
       )}
-      {!centro && !a.pode.na_hora && (
+      {(!centro || nucs.size > 0) && !a.pode.na_hora && (
         <label className="em-ap">
           <span className="em-rot">Motivo</span>
           <input className={`lt-in ${tentou && !motivo.trim() ? 'err' : ''}`} value={motivo} maxLength={200} onChange={e => setMotivo(e.target.value)} placeholder="Para quem vai aprovar" />
-          <span className="sec peq">A divisão nova entra no acesso de quem tem as futuras, por isso passa por aprovação.</span>
+          <span className="sec peq">{centro ? 'Vai junto com o pedido de ligar o centro nos núcleos marcados.' : 'A divisão nova entra no acesso de quem tem as futuras, por isso passa por aprovação.'}</span>
         </label>
       )}
     </Gaveta>
