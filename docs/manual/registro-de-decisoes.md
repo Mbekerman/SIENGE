@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 30/nov/2026 | Poderes de configuração: o master dá a cada pessoa, por tipo (centros, núcleos, divisões, naturezas do plano, ligar centro em núcleo), Pedir, Fazer direto (com aviso crítico ao master) e Aprovar, com mínimo de aprovações por tipo (começa em 1); o TI começa com Pedir em tudo (PR #153) | [Classificação](financeiro/classificacao.md#poderes-de-configuração) |
 | 28/nov/2026 | Centros e divisões se montam e editam no sistema (Cadastros › Centros e divisões, PR #151); ligar um centro num núcleo é pedido aprovado pela lista de aprovadores de acesso (o master liga na hora; desligar é na hora) | [Classificação](financeiro/classificacao.md#tarefa-montar-centros-e-divisões) |
 | 25/nov/2026 | A previsão também se lança à mão, pelo botão **Nova previsão** na aba Previsões (PR #142, juntado em 25/nov); previsão sem fornecedor exige descrição, que vira o nome dela na lista e no Sienge | [Contas a pagar](financeiro/contas-a-pagar.md#consultar-títulos-previsões-e-contas-recorrentes-pr-85) |
 | 24/nov/2026 | Nota do mês de contrato ou assinatura acima da previsão do mês volta às faixas do centro; a tolerância de 30% é só da conta de consumo (PR #135) | [Contas a pagar](financeiro/contas-a-pagar.md#tarefa-cadastrar-uma-conta-recorrente) |

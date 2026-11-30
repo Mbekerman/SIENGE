@@ -38,7 +38,7 @@ Hoje a BKM usa no Sienge "centro de custo Marketing, natureza MKT Online, motivo
 - **Centro de custo:** onde a despesa é apropriada dentro do núcleo, por exemplo **Marketing, Terreno, Incorporação, Obra, Assistência técnica, Administrativo**. Todos os centros de custo ficam numa **lista única (raiz)** da empresa, e cada um é **ligado ou desligado em cada núcleo**: o Corporativo não tem Obra nem Pós-obra; uma loja não tem Incorporação. Cada centro de custo tem **aprovadores escolhidos pelo nome** e diz **quantos deles precisam aprovar**.
 - **Natureza:** o plano de contas, só o que se comprou (Mídia paga, Vigilância, Energia...). ✅ A natureza **não leva o nome da área**: quem gastou é dito pelo centro de custo e pela divisão (Moises, 15/nov/2026).
 
-**O centro de custo precisa estar ligado no núcleo**, senão o lançamento é recusado. ✅ Quem liga e desliga (Moises, 28/nov/2026, "por pedido aprovado"; PR #151, juntado em 28/nov): **ligar** é um pedido, porque é o que libera lançamento ali. O master liga na hora; o administrador pede com motivo e a lista de aprovadores de acesso aprova (quem tem acesso ao centro não aprova). **Desligar** é na hora e não apaga o histórico. 🟡 Com os poderes de configuração (PR #153, ainda não juntado), quem aprova é quem o master marcar em **Aprovar** no tipo "Ligar centro em núcleo"; ver [Poderes de configuração](#poderes-de-configuração).
+**O centro de custo precisa estar ligado no núcleo**, senão o lançamento é recusado. ✅ Quem liga e desliga (Moises, 28/nov/2026, "por pedido aprovado"; PR #151, juntado em 28/nov): **ligar** é um pedido, porque é o que libera lançamento ali. O master liga na hora; o administrador pede com motivo e a lista de aprovadores de acesso aprova (quem tem acesso ao centro não aprova). **Desligar** é na hora e não apaga o histórico. ✅ Com os poderes de configuração (PR #153, juntado em 30/nov), quem aprova é quem o master marcar em **Aprovar** no tipo "Ligar centro em núcleo"; ver [Poderes de configuração](#poderes-de-configuração).
 
 **Travas, alçadas e aprovações** podem ser dadas em qualquer das três dimensões. Também se pode **liberar ou bloquear cada pessoa para lançar** em cada uma delas.
 
@@ -258,11 +258,11 @@ Decidido pelo Moises em 16/nov/2026. "Dedução" quer dizer venda desfeita; "per
 > ✅ Tela do PR #151, juntado em 28/nov (pedido do Moises, 28/nov/2026, para que as árvores sejam construídas e editadas no próprio sistema). As regras de divisão, nível e naturezas são as de [Três dimensões](#três-dimensões-núcleo-econômico-centro-de-custo-e-natureza); a tela não muda nenhuma delas.
 
 1. Abra **Cadastros › Centros e divisões**. Cada centro de custo é um quadro, com as divisões em árvore até o nível 4. O nível que tem níveis abaixo mostra **soma: N** (a soma das naturezas de baixo, só leitura); o último nível mostra quantas naturezas tem.
-2. **Centro novo:** clique em **Novo centro**, dê um nome que não exista e marque pelo menos uma natureza (🟡 proposta da equipe, sem confirmação do Moises: sem natureza o centro não serviria para lançar); os núcleos em que ele vale são opcionais. O centro nasce na hora, mas a ligação em cada núcleo marcado fica pedida (ver o passo 3). 🟡 Só o administrador ou o master, direto, sem pedido aprovado (era assim no banco; ⏳ a revisão de segurança vai dizer se o centro também deve passar por aprovação, como a divisão).
-3. **Ligar o centro nos núcleos:** clique no centro; a gaveta mostra os núcleos. Ligar é um pedido: o administrador informa o motivo e o núcleo fica **Aguardando aprovação** até alguém da lista de aprovadores de acesso aprovar (quem tem acesso ao centro não aprova); o master liga na hora (Moises, 28/nov/2026). Desligar é na hora e não apaga o histórico.
+2. **Centro novo:** clique em **Novo centro**, dê um nome que não exista e marque pelo menos uma natureza (🟡 proposta da equipe, sem confirmação do Moises: sem natureza o centro não serviria para lançar); os núcleos em que ele vale são opcionais. Com os poderes de configuração, o centro novo do TI é um pedido: aparece como **Aguardando aprovação** e, aprovado, nasce sem núcleo; depois se liga nos núcleos (passo 3). Quem tem **Fazer direto** em centros cria na hora. 🟡 Só o administrador ou o master, direto, sem pedido aprovado (era assim no banco; ⏳ a revisão de segurança vai dizer se o centro também deve passar por aprovação, como a divisão).
+3. **Ligar o centro nos núcleos:** clique no centro; a gaveta mostra os núcleos. Ligar é um pedido: quem tem **Pedir** informa o motivo e o núcleo fica **Aguardando aprovação** até quem tem **Aprovar** em "Ligar centro em núcleo" aprovar (quem tem acesso ao centro não aprova); o master liga na hora (Moises, 28/nov/2026). Desligar é na hora e não apaga o histórico.
 
    ![Núcleos do centro, com ligação aguardando aprovação](../imagens/financeiro/centros-nucleos-desk.png)
-4. **Divisão nova:** clique no nível de cima e em **Adicionar nível abaixo**. Dê o nome e escolha as naturezas: à mão, por um modelo, copiando de uma irmã ou, no primeiro nível abaixo, copiando do nível de cima. O administrador informa o motivo e o pedido aparece na árvore como **Aguardando aprovação**, com **Aprovar** e **Recusar** (pede justificativa) para a lista de aprovadores de acesso e **Cancelar** para quem pediu. O pedido do master vale na hora.
+4. **Divisão nova:** clique no nível de cima e em **Adicionar nível abaixo**. Dê o nome e escolha as naturezas: à mão, por um modelo, copiando de uma irmã ou, no primeiro nível abaixo, copiando do nível de cima. Quem tem **Pedir** em divisões informa o motivo e o pedido aparece na árvore como **Aguardando aprovação**, com **Aprovar** e **Recusar** (pede justificativa) para quem tem **Aprovar** em divisões e **Cancelar** para quem pediu. O pedido do master vale na hora.
 5. **Renomear ou desativar:** na gaveta do nível, o nome se edita no lugar; **Desativar** fica no pé. Seguem o mesmo pedido da divisão nova. Só se desativa um nível depois de desativar os de baixo. Centro de custo não se apaga, só se desativa.
 6. **Naturezas do último nível:** na gaveta, com busca, **Marcar todas** e **Desmarcar todas**, **Aplicar um modelo** e **Salvar como modelo**. Master, administrador, AF, AO e AD mudam na hora; vale para os lançamentos novos.
 
@@ -276,20 +276,24 @@ Decidido pelo Moises em 16/nov/2026. "Dedução" quer dizer venda desfeita; "per
 
 ## Poderes de configuração
 
-> 🟡 PR #153, ainda não juntado; espera a revisão de segurança e o ok do Moises.
+> ✅ No sistema (PR #153, juntado em 30/nov/2026).
 
 ✅ **Decidido** (Moises, 28 e 30/nov/2026): o master dá a cada pessoa o poder de mexer na configuração e de aprovar o que os outros pedem. Tela **Admin › Poderes de configuração**, só do master.
 
 - **Tipos:** centros de custo, núcleos econômicos, divisões, naturezas do plano e ligar centro em núcleo. Núcleos e naturezas do plano só valem quando as telas deles existirem (PR seguinte).
 - **Três marcas por pessoa e por tipo:**
   - **Pedir:** cria, renomeia, desativa e reativa por pedido, que espera aprovação.
-  - **Fazer direto:** faz na hora, sem aprovação; fica registrado e o master recebe aviso crítico (Moises, 30/nov: "quero poder liberar pessoas pra criar sem aprovação também").
+  - **Fazer direto:** faz na hora, sem aprovação; fica registrado e o master recebe aviso crítico (Moises, 30/nov: "quero poder liberar pessoas pra criar sem aprovação também"). Exceção: se a mudança dá acesso a quem a faz, ela vira pedido e vai à aprovação.
   - **Aprovar:** aprova os pedidos dos outros, nunca o próprio nem o que lhe dá acesso.
 - **Mínimo de aprovações por tipo:** o master define, começando com 1 (Moises, 28/nov). Sem aprovadores bastantes no tipo, o pedido vai ao master.
 - **O TI começa com Pedir em tudo** (Moises, 30/nov). Por isso o TI deixa de criar, renomear, desativar e reativar centro direto: passa a pedir, e o centro novo aparece como **Aguardando aprovação**; só depois de aprovado se liga em núcleos.
 - 🟡 Proposta mostrada ao Moises: o Rafael começa aprovando divisões e ligar centro, como já fazia pela lista de aprovadores de acesso; centros, núcleos e naturezas começam sem aprovador e caem no master até ele escolher alguém. Aprovadores recebem aviso no sino quando chega um pedido; o master recebe aviso de cada mudança aprovada pelos poderes e de toda mudança nesta tela.
 - As **naturezas de cada divisão** não mudam: master, TI, AF, AO e AD mudam na hora (Moises, 15/nov/2026).
 - **Desligar** um centro num núcleo continua na hora.
+
+![Poderes de uma pessoa, por tipo](../imagens/financeiro/poderes-pessoa-desk.png)
+
+![Centro novo pedido pelo TI, aguardando aprovação](../imagens/financeiro/centro-novo-pedido-desk.png)
 
 ## Tarefa: lançar um gasto com rateio
 
