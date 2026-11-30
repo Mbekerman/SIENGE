@@ -158,18 +158,28 @@ export interface Empresa {
   tipo: 'holding' | 'incorporadora' | 'construtora' | 'spe' | 'outra'; ativa: boolean; posso_apelido: boolean;
 }
 
-/* api.centros_arvore (migration 20261128000100): os troncos (centros), os galhos (divisões) e o que se pode fazer. */
+/* Poder de configuração de quem está logado num tipo (migration 20261130000100): pedir (espera aprovação) e fazer direto. */
+export interface PoderTipo { pedir: boolean; direto: boolean }
+/* api.centros_arvore (migrations 20261128000100 e 20261130000100): os troncos (centros), os galhos (divisões) e o que se pode fazer. */
 export interface ArvoreCentros {
-  pode: { centro: boolean; divisao: boolean; naturezas: boolean; na_hora: boolean };
+  pode: { centro: PoderTipo; divisao: PoderTipo; ligar: PoderTipo; naturezas: boolean; master: boolean };
   centros: { id: string; nome: string; ativo: boolean; nucleos: string[]; naturezas: string[] }[];
   divisoes: { id: string; centro: string; mae: string | null; nome: string; ativa: boolean; nivel: number; naturezas: string[] }[];
   pedidos: {
-    id: string; tabela: 'divisoes' | 'nucleo_centros'; operacao: 'incluir' | 'alterar';
-    dados: { id: string; nome?: string; ativa?: boolean; centro_custo_id?: string; mae_id?: string | null; nucleo_economico_id?: string; ligado?: boolean };
-    antes: { nome: string; ativa: boolean } | null; motivo: string; pedida_por: string | null; meu: boolean; pedida_em: string;
-    minimo: number; votos: number; posso_decidir: boolean;
+    id: string; tabela: 'divisoes' | 'nucleo_centros' | 'centros_custo'; operacao: 'incluir' | 'alterar';
+    dados: { id: string; nome?: string; ativa?: boolean; ativo?: boolean; centro_custo_id?: string; mae_id?: string | null; nucleo_economico_id?: string; ligado?: boolean; naturezas?: string[] };
+    antes: { nome: string; ativa?: boolean; ativo?: boolean } | null; motivo: string; pedida_por: string | null; meu: boolean; pedida_em: string;
+    minimo: number; votos: number; posso_decidir: boolean; aprovacao: string;
   }[];
   nucleos: { id: string; nome: string; empresa: string | null }[];
   naturezas: { id: string; mae: string | null; nome: string; codigo: string | null; caminho: string; folha: boolean; ativa: boolean; nivel: number }[];
   modelos: { id: string; nome: string; naturezas: string[] }[];
+}
+
+/* api.poderes (migration 20261130000100, só o master): os tipos com o mínimo de aprovações e as marcas de cada pessoa. */
+export type TipoPoder = 'centros' | 'nucleos' | 'divisoes' | 'naturezas' | 'ligar_centro';
+export interface Marcas { pedir: boolean; direto: boolean; aprovar: boolean }
+export interface Poderes {
+  tipos: { tipo: TipoPoder; rotulo: string; minimo: number; aprovadores: number; em_uso: boolean }[];
+  pessoas: { id: string; nome: string; papel: string; ativo: boolean; administrador: boolean; poderes: Partial<Record<TipoPoder, Marcas>> }[];
 }
