@@ -19,7 +19,7 @@ export const MODULOS: Modulo[] = [
   },
   { k: 'cad', r: 'Cadastros', ic: 'lista', subs: [{ r: 'Empresas', to: '/empresas', rotas: ['/empresas'] }, { r: 'Fornecedores' }, { r: 'Centros e divisões', to: '/centros', rotas: ['/centros'] }, { r: 'Naturezas' }] },
   { k: 'rel', r: 'Relatórios', ic: 'grafico', subs: [{ r: 'Contas a pagar' }] },
-  { k: 'adm', r: 'Admin', ic: 'escudo', subs: [{ r: 'Pessoas e acessos' }, { r: 'Alçadas' }, { r: 'Notificações' }] },
+  { k: 'adm', r: 'Admin', ic: 'escudo', subs: [{ r: 'Pessoas e acessos' }, { r: 'Poderes de configuração', to: '/poderes', rotas: ['/poderes'] }, { r: 'Alçadas' }, { r: 'Notificações' }] },
 ];
 
 /** Módulo e submódulo da rota atual. */
