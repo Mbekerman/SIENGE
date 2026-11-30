@@ -10986,6 +10986,24 @@ select pg_temp.ok((select aprovacao = 'direto' and tipo_poder = 'centros' and pe
                   and exists (select 1 from erp.notificacoes n join erp.eventos e on e.id = n.evento_id
                                where n.user_id = :'diretor' and n.tipo = 'poder_aplicado' and n.critico and e.dados->>'aprovacao' = 'direto'),
   'centro: o feito direto fica registrado como pedido aplicado e o master recebe o aviso crítico');
+-- S-147: quem tem o poder de fazer direto, mas ganha acesso com a mudança, não faz direto: vai à aprovação
+select pg_temp.sis();
+insert into erp.centro_aprovadores (centro_custo_id, user_id) values (:'cd_c', :'gestor');
+select pg_temp.volta();
+select pg_temp.como(:'gestor');
+select pg_temp.erro_igual(format($$select api.alterar_centro(%L, null, true)$$, :'cd_c'),
+  'Diga o motivo do pedido', 'S-147: o direto que ganha acesso vira pedido, e o pedido pede o motivo');
+select api.alterar_centro(:'cd_c', null, true, 'Reativar o meu centro') as cd_s147 \gset
+select pg_temp.ok(:'cd_s147' = 'pendente'
+                  and (select aprovacao in ('poder', 'master') and :'gestor'::uuid = any (beneficiarios) from erp.mudancas_acesso
+                        where tabela = 'centros_custo' and situacao = 'pendente' and dados->>'id' = :'cd_c')
+                  and (select not ativo from erp.centros_custo where id = :'cd_c'),
+  'S-147: quem tem o poder de fazer direto e ganha acesso com a mudança não aplica na hora: o pedido espera aprovação');
+select api.cancelar_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'centros_custo' and situacao = 'pendente'
+                                    and dados->>'id' = :'cd_c'));
+select pg_temp.sis();
+delete from erp.centro_aprovadores where centro_custo_id = :'cd_c' and user_id = :'gestor';
+select pg_temp.volta();
 select pg_temp.como(:'ti');
 select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, true, 'x')$$, :'cd_c', :'cd_n3'),
   'Centro de custo não encontrado (ou desativado)', 'ligar centro: centro desativado não se liga');

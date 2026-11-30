@@ -458,7 +458,8 @@ begin
   elsif v_tp is not null then
     -- poder de configuração (Moises, 28/11/2026): quem faz direto, na hora (o master é avisado); os outros, pela lista
     -- de quem tem o poder de aprovar no tipo, no mínimo do tipo; sem aprovadores bastantes, o master
-    if erp._poder_de(v_eu, v_tp, 'direto') then
+    -- quem ganha acesso com a mudança não faz direto: vai à aprovação como os outros (S-147)
+    if erp._poder_de(v_eu, v_tp, 'direto') and v_eu <> all (coalesce(v_benef, '{}')) then
       v_tipo := 'direto';
     else
       select minimo into v_min from erp.regras_poder where tipo = v_tp;
