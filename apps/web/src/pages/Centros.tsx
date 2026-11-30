@@ -2,8 +2,9 @@
 // Tem que poder incluir novas divisões, galhos e troncos"). Um quadro por centro de custo (o tronco) com as divisões (os
 // galhos, até 4 níveis) em árvore; o clique abre a gaveta do nível: nome editado no lugar, as naturezas do último nível
 // (o de cima mostra a soma), os núcleos em que o centro vale e os pedidos pendentes. As regras são as do banco
-// (migration 20261128000100_api_centros_divisoes): o centro é do administrador; a divisão vai por pedido aprovado (o master
-// faz na hora); as naturezas mudam na hora pelo master, administrador, AF, AO e AD. Mover galho ainda não existe.
+// (migrations 20261128000100_api_centros_divisoes e 20261130000100_erp_poderes_config): centro, divisão e ligar centro em
+// núcleo seguem os poderes que o master dá (pedir, fazer direto, aprovar; tela Poderes de configuração); o master faz na
+// hora; as naturezas de cada nível mudam na hora pelo master, administrador, AF, AO e AD. Mover galho ainda não existe.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -19,6 +20,8 @@ type Cen = Arv['centros'][number];
 type Ped = Arv['pedidos'][number];
 /** Os pedidos de divisão (os de ligar centro em núcleo ficam no quadro dos núcleos). */
 const pedDiv = (a: Arv) => a.pedidos.filter(p => p.tabela === 'divisoes');
+/** Os pedidos de centro de custo: criar (aparece como centro pendente) e mudar (na gaveta do centro). */
+const pedCen = (a: Arv) => a.pedidos.filter(p => p.tabela === 'centros_custo');
 /** Um nó da árvore: o centro (divisao nula) ou uma divisão. */
 type No = { centro: Cen; div: Div | null };
 
@@ -52,7 +55,8 @@ export function Centros() {
     const cd = d && a.centros.find(x => x.id === d.centro);
     return d && cd ? { centro: cd, div: d } : null;
   }, [a, pg.id]);
-  const ped = a && pg.id ? pedDiv(a).find(p => p.id === pg.id) : undefined;
+  const ped = a && pg.id ? [...pedDiv(a), ...pedCen(a)].find(p => p.id === pg.id) : undefined;
+  const novos = a ? pedCen(a).filter(p => p.operacao === 'incluir' && (!pg.busca || acha(pg.busca, p.dados.nome ?? ''))) : [];
 
   // a busca acha o centro pelo nome dele ou de qualquer divisão
   const visivel = (c: Cen) => !pg.busca || acha(pg.busca, c.nome) || a!.divisoes.some(d => d.centro === c.id && acha(pg.busca, d.nome));
@@ -64,12 +68,20 @@ export function Centros() {
       <div className="f-pag">
         <Cab t="Centros e divisões" abas={false}>
           {pg.busca && <button className="btn t" onClick={pg.limpar}>Limpar busca</button>}
-          {a?.pode.centro && <button className="btn p" onClick={() => abrirNova('centro')}><Ic n="add" s={18} />Novo centro</button>}
+          {a?.pode.centro.pedir && <button className="btn p" onClick={() => abrirNova('centro')}><Ic n="add" s={18} />Novo centro</button>}
         </Cab>
         {q.isLoading ? <Carregando /> : q.error ? <Vazio t={mensagemErro(q.error)} /> : !a ? <Vazio t="Sem acesso." />
-          : !ativos.length && !desl.length ? <Vazio t={pg.busca ? 'Nada encontrado.' : 'Nenhum centro de custo.'} limpar={pg.busca ? pg.limpar : undefined} />
+          : !ativos.length && !desl.length && !novos.length ? <Vazio t={pg.busca ? 'Nada encontrado.' : 'Nenhum centro de custo.'} limpar={pg.busca ? pg.limpar : undefined} />
           : <>
               {ativos.map(c => <Tronco key={c.id} a={a} c={c} sel={pg.id} abrir={pg.abrir} busca={pg.busca} />)}
+              {novos.map(p => (
+                <section key={p.id} className="f-g cd-tr">
+                  <div className={`cd-l cd-c pend ${pg.id === p.id ? 'sel' : ''}`}>
+                    <span className="cd-ab" />
+                    <button className="cd-n" onClick={() => pg.abrir(p.id)}><b>{p.dados.nome}</b><span className="sec peq">Centro novo</span><Chip t="Aguardando aprovação" c="at" /></button>
+                  </div>
+                </section>
+              ))}
               {desl.length > 0 && (
                 <section className="f-g">
                   <button className="f-gh" onClick={() => setInativos(!inativos)} aria-expanded={inativos}>
@@ -106,6 +118,7 @@ function Tronco({ a, c, sel, abrir, busca }: { a: Arv; c: Cen; sel?: string; abr
           <span className="sec peq">{[ndiv ? `${ndiv} ${ndiv === 1 ? 'divisão' : 'divisões'}` : 'Sem divisão', `${nat} ${nat === 1 ? 'natureza' : 'naturezas'}`, `${c.nucleos.length} ${c.nucleos.length === 1 ? 'núcleo' : 'núcleos'}`].join(' · ')}</span>
           {!c.ativo && <Chip t="Inativo" c="ci" />}
           {nat === 0 && c.ativo && <Chip t="Sem natureza" c="at" />}
+          {pedCen(a).some(p => p.operacao === 'alterar' && p.dados.id === c.id) && <Chip t="Mudança pedida" c="at" />}
         </button>
       </div>
       {ab && (
@@ -171,14 +184,16 @@ function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; 
   const filhosAtivos = ativosDe(a, c.id, d?.id ?? null);
   const folha = !filhosAtivos.length;
   const propria = d ? d.naturezas : c.naturezas;
-  const pedidos = d ? pedDiv(a).filter(p => p.operacao === 'alterar' && p.dados.id === d.id) : [];
-  const podeNome = d ? a.pode.divisao : a.pode.centro;
+  const pedidos = (d ? pedDiv(a) : pedCen(a)).filter(p => p.operacao === 'alterar' && p.dados.id === (d ?? c).id);
+  const podeNome = d ? a.pode.divisao.pedir : a.pode.centro.pedir;
+  const podeNovo = a.pode.divisao.pedir;
   const [aviso, setAviso] = useState('');
 
   const mudar = useMutation({
     mutationFn: async (m: { nome?: string; ativo?: boolean }) => {
-      if (!d) { await rpc('alterar_centro', { p_centro: c.id, p_nome: m.nome ?? null, p_ativo: m.ativo ?? null }); return 'aplicada'; }
-      const r = await rpc<{ situacao: string }>('pedir_divisao', { p_operacao: 'alterar', p_dados: { id: d.id, ...(m.nome != null ? { nome: m.nome } : {}), ...(m.ativo != null ? { ativa: m.ativo } : {}) }, p_motivo: m.nome != null ? 'Renomear pela tela' : m.ativo ? 'Reativar pela tela' : 'Desativar pela tela' });
+      const motivo = m.nome != null ? 'Renomear pela tela' : m.ativo ? 'Reativar pela tela' : 'Desativar pela tela';
+      if (!d) return rpc<string>('alterar_centro', { p_centro: c.id, p_nome: m.nome ?? null, p_ativo: m.ativo ?? null, p_motivo: motivo });
+      const r = await rpc<{ situacao: string }>('pedir_divisao', { p_operacao: 'alterar', p_dados: { id: d.id, ...(m.nome != null ? { nome: m.nome } : {}), ...(m.ativo != null ? { ativa: m.ativo } : {}) }, p_motivo: motivo });
       return r.situacao;
     },
     onSuccess: s => { setAviso(s === 'pendente' ? 'Pedido enviado: vale depois da aprovação.' : ''); recarregar(); },
@@ -187,14 +202,14 @@ function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; 
   const trilha = [c.nome, ...caminho(a, d)].join(' › ');
   return (
     <Gaveta titulo={nomeAtual} sub={!ativo ? <Chip t={d ? 'Inativa' : 'Inativo'} c="ci" /> : undefined} fechar={fechar}
-      pe={(podeNome && (ativo ? (!d || d.nivel < 4) : true)) ? <>
-        {ativo && podeNome && (!d || d.nivel < 4) && <button className="btn" onClick={novo}><Ic n="add" s={18} />{d ? 'Adicionar nível abaixo' : 'Adicionar divisão'}</button>}
+      pe={podeNome || (podeNovo && ativo && (!d || d.nivel < 4)) ? <>
+        {ativo && podeNovo && (!d || d.nivel < 4) && <button className="btn" onClick={novo}><Ic n="add" s={18} />{d ? 'Adicionar nível abaixo' : 'Adicionar divisão'}</button>}
         <span className="esp" />
-        {podeNome && <button className={`btn t ${ativo ? 'cr' : ''}`} disabled={mudar.isPending || (ativo && !!d && filhosAtivos.length > 0)}
+        {podeNome && <button className={`btn t ${ativo ? 'cr' : ''}`} disabled={mudar.isPending || pedidos.length > 0 || (ativo && !!d && filhosAtivos.length > 0)}
           title={ativo && d && filhosAtivos.length ? 'Desative antes os níveis abaixo' : undefined}
           onClick={() => mudar.mutate({ ativo: !ativo })}>{ativo ? 'Desativar' : 'Reativar'}</button>}
       </> : undefined}>
-      <NomeNoLugar v={nomeAtual} pode={podeNome && ativo} rotulo={d ? 'Nome da divisão' : 'Nome do centro'} gravando={mudar.isPending}
+      <NomeNoLugar v={nomeAtual} pode={podeNome && ativo && !pedidos.length} rotulo={d ? 'Nome da divisão' : 'Nome do centro'} gravando={mudar.isPending}
         erro={mudar.error ? mensagemErro(mudar.error) : ''} gravar={n => mudar.mutate({ nome: n })} />
       {aviso && <Alerta c="at" t={aviso} />}
       <Kv l={[['Onde fica', d ? trilha : null], ['Nível', d ? `Divisão nível ${d.nivel}` : 'Centro de custo']]} />
@@ -324,8 +339,8 @@ function ArvoreNat({ a, marcadas, mudar, so }: { a: Arv; marcadas: Set<string>; 
   );
 }
 
-/** Os núcleos em que o centro vale. Ligar libera lançamento: o master liga na hora, os outros pedem e esperam a
- *  aprovação (S-146). Desligar é na hora. */
+/** Os núcleos em que o centro vale. Ligar libera lançamento: o master e quem tem o poder de fazer direto ligam na hora,
+ *  quem tem o de pedir pede e espera a aprovação (S-146). Desligar é na hora, para quem tem o poder. */
 function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void }) {
   const [pedir, setPedir] = useState<string | null>(null);
   const [motivo, setMotivo] = useState('');
@@ -334,9 +349,10 @@ function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void 
     onSuccess: () => { setPedir(null); setMotivo(''); recarregar(); },
   });
   const pend = a.pedidos.filter(p => p.tabela === 'nucleo_centros' && p.dados.centro_custo_id === c.id);
+  const pode = a.pode.ligar.pedir && c.ativo;
   const nomeNuc = (id?: string) => a.nucleos.find(n => n.id === id)?.nome ?? 'núcleo';
   const marcar = (n: string, on: boolean) => {
-    if (!on || a.pode.na_hora) { ligar.mutate({ n, on }); return; }
+    if (!on || a.pode.ligar.direto) { ligar.mutate({ n, on }); return; }
     setPedir(n); setMotivo('');
   };
   return (
@@ -347,9 +363,9 @@ function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void 
           const ped = pend.some(p => p.dados.nucleo_economico_id === n.id);
           return (
             <label key={n.id} className="cd-ck">
-              {a.pode.centro && <input type="checkbox" checked={c.nucleos.includes(n.id) || ped || pedir === n.id} disabled={ligar.isPending || ped}
+              {pode && <input type="checkbox" checked={c.nucleos.includes(n.id) || ped || pedir === n.id} disabled={ligar.isPending || ped}
                 onChange={e => { if (pedir === n.id && !e.target.checked) { setPedir(null); return; } marcar(n.id, e.target.checked); }} />}
-              {(a.pode.centro || c.nucleos.includes(n.id)) && <><span>{n.nome}</span>{n.empresa && n.empresa !== n.nome && <span className="sec peq">{n.empresa}</span>}</>}
+              {(pode || c.nucleos.includes(n.id)) && <><span>{n.nome}</span>{n.empresa && n.empresa !== n.nome && <span className="sec peq">{n.empresa}</span>}</>}
               {ped && <Chip t="Aguardando aprovação" c="at" />}
             </label>
           );
@@ -379,7 +395,7 @@ function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void 
 function textoPedido(p: Ped) {
   if (p.operacao === 'incluir') return `Criar “${p.dados.nome}”`;
   if (p.dados.nome && p.antes && p.dados.nome !== p.antes.nome) return `Renomear para “${p.dados.nome}”`;
-  return p.dados.ativa ? 'Reativar' : 'Desativar';
+  return (p.dados.ativa ?? p.dados.ativo) ? 'Reativar' : 'Desativar';
 }
 
 function PedidoLinha({ p, texto }: { p: Ped; texto?: string }) {
@@ -405,6 +421,17 @@ function PedidoLinha({ p, texto }: { p: Ped; texto?: string }) {
 }
 
 function DetPedido({ a, p, fechar }: { a: Arv; p: Ped; fechar: () => void }) {
+  if (p.tabela === 'centros_custo') {
+    const c = a.centros.find(x => x.id === p.dados.id);
+    return (
+      <Gaveta titulo={p.dados.nome ?? c?.nome ?? 'Pedido'} sub={<Chip t="Aguardando aprovação" c="at" />} fechar={fechar}>
+        <Kv l={[['Nível', 'Centro de custo'], ['Naturezas', p.dados.naturezas ? String(p.dados.naturezas.length) : null]]} />
+        <PedidoLinha p={p} texto={p.operacao === 'incluir' ? `Criar o centro “${p.dados.nome}”` : undefined} />
+        {p.dados.naturezas && <Secao t="Naturezas liberadas"><ArvoreNat a={a} marcadas={new Set(p.dados.naturezas)} so /></Secao>}
+        <p className="sec peq">Aprovado, o centro nasce sem núcleo: depois, ligue-o nos núcleos em que vale.</p>
+      </Gaveta>
+    );
+  }
   const mae = a.divisoes.find(d => d.id === p.dados.mae_id);
   const c = a.centros.find(x => x.id === (mae?.centro ?? p.dados.centro_custo_id));
   return (
@@ -453,11 +480,16 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
   const falta: string[] = [];
   if (!nome.trim()) falta.push('o nome');
   if (origem === 'copiar' ? !de : !lista().length) falta.push('as naturezas');
-  if ((!centro || nucs.size > 0) && !a.pode.na_hora && !motivo.trim()) falta.push('o motivo');
+  const direto = centro ? a.pode.centro.direto : a.pode.divisao.direto;
+  const pedeMotivo = !direto || (nucs.size > 0 && !a.pode.ligar.direto);
+  if (pedeMotivo && !motivo.trim()) falta.push('o motivo');
 
   const enviar = useMutation({
     mutationFn: async (): Promise<{ id: string | null; pendente: boolean }> => {
-      if (centro) return { id: await rpc<string>('criar_centro', { p_nome: nome, p_naturezas: lista(), p_nucleos: [...nucs], p_motivo: motivo || null }), pendente: false };
+      if (centro) {
+        const r = await rpc<{ pedido: string; situacao: string; centro: string }>('criar_centro', { p_nome: nome, p_naturezas: lista(), p_nucleos: direto ? [...nucs] : [], p_motivo: motivo || null });
+        return r.situacao === 'aplicada' ? { id: r.centro, pendente: false } : { id: r.pedido, pendente: true };
+      }
       const dados: Record<string, unknown> = { nome, ...(mae ? { mae_id: mae } : { centro_custo_id: cDe!.id }) };
       if (origem === 'copiar') dados.copiar_de = de; else dados.naturezas = lista();
       const r = await rpc<{ situacao: string; divisao: string; pedido: string }>('pedir_divisao', { p_operacao: 'incluir', p_dados: dados, p_motivo: motivo || null });
@@ -476,7 +508,7 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
       {enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
         : tentou && falta.length ? <span className="lt-erro"><Ic n="warn" s={18} />Falta {falta.join(', ')}.</span> : <span className="esp" />}
       <button className="btn t" onClick={fechar}>Cancelar</button>
-      <button className="btn p" disabled={enviar.isPending} onClick={ir}>{enviar.isPending ? 'Enviando…' : centro || a.pode.na_hora ? 'Criar' : 'Pedir criação'}</button>
+      <button className="btn p" disabled={enviar.isPending} onClick={ir}>{enviar.isPending ? 'Enviando…' : direto ? 'Criar' : 'Pedir criação'}</button>
     </>}>
       {onde && <Kv l={[['Abaixo de', onde]]} />}
       <label className="em-ap">
@@ -504,7 +536,7 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
           </select>
         )}
       </Secao>
-      {centro && (
+      {centro && direto && a.pode.ligar.pedir && (
         <Secao t="Núcleos em que vale">
           <div className="cd-nat-b">
             <button className="btn t sm" onClick={() => setNucs(new Set(a.nucleos.map(n => n.id)))}>Marcar todos</button>
@@ -518,14 +550,15 @@ function Nova({ a, em, fechar, criado }: { a: Arv; em: string; fechar: () => voi
               </label>
             ))}
           </div>
-          {!a.pode.na_hora && nucs.size > 0 && <p className="sec peq">O centro nasce na hora; a ligação em cada núcleo libera lançamento e por isso espera a aprovação.</p>}
+          {!a.pode.ligar.direto && nucs.size > 0 && <p className="sec peq">O centro nasce na hora; a ligação em cada núcleo libera lançamento e por isso espera a aprovação.</p>}
         </Secao>
       )}
-      {(!centro || nucs.size > 0) && !a.pode.na_hora && (
+      {centro && !direto && <p className="sec peq">O centro novo espera a aprovação. Aprovado, ligue-o nos núcleos em que vale.</p>}
+      {pedeMotivo && (
         <label className="em-ap">
           <span className="em-rot">Motivo</span>
           <input className={`lt-in ${tentou && !motivo.trim() ? 'err' : ''}`} value={motivo} maxLength={200} onChange={e => setMotivo(e.target.value)} placeholder="Para quem vai aprovar" />
-          <span className="sec peq">{centro ? 'Vai junto com o pedido de ligar o centro nos núcleos marcados.' : 'A divisão nova entra no acesso de quem tem as futuras, por isso passa por aprovação.'}</span>
+          <span className="sec peq">{centro ? (direto ? 'Vai junto com o pedido de ligar o centro nos núcleos marcados.' : 'Vai junto com o pedido do centro novo.') : 'A divisão nova entra no acesso de quem tem as futuras, por isso passa por aprovação.'}</span>
         </label>
       )}
     </Gaveta>

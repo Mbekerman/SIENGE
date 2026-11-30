@@ -118,6 +118,8 @@ insert into erp.usuarios (id, login_id, nome, papel, administrador, contador) va
   (:'contador', :'contador', 'Contador', 'analista', false, true),
   (:'analista2', :'analista2', 'Analista sem lista', 'analista', false, false);
 insert into erp.master (user_id) values (:'diretor');   -- o master entra pelo sistema (implantação)
+-- o TI pede em todos os tipos de poder de configuração, como na carga (Moises, 30/11/2026)
+insert into erp.poderes_config (user_id, tipo, pedir) select :'ti', tipo, true from erp.regras_poder;
 -- quem registra pagamento é o financeiro (S-091): o analista dos testes está na AO
 insert into erp.listas_financeiro (lista, user_id) values ('AO', :'analista');
 
@@ -1070,7 +1072,8 @@ select pg_temp.ok(not exists (
        'criar_orcamento_area','salvar_orcamento_area','enviar_orcamento','descartar_orcamento','decidir_orcamento','minha_vaga_orcamento',
        '_vejo_nota_recebida','_vejo_leitura_notas','buscar_nota_recebida','ignorar_nota_recebida','voltar_nota_recebida',
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
-       '_no_grupo_notas','_cuido_pj','designar_notas','retirar_notas','classificar_emitente','decidir_pedido_emitente','usar_forma_do_cadastro')),
+       '_no_grupo_notas','_cuido_pj','designar_notas','retirar_notas','classificar_emitente','decidir_pedido_emitente','usar_forma_do_cadastro',
+       'tem_poder','definir_poder','definir_minimo_poder')),
   'catálogo: das funções security definer, authenticated só executa as da lista (RPCs e conferências de quem está logado)');
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._aplicar_mudanca_acesso(uuid)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp.gerar_avisos_sucessao()', 'EXECUTE')
@@ -1428,7 +1431,7 @@ select pg_temp.ok(not exists (
              and ((cmd = 'ALL' and tablename in ('notificacoes','envios_notificacao'))
                   or (cmd = 'SELECT' and tablename in ('usuarios','master','tipos_evento','regras_notificacao','preferencias_notificacao',
                                                        'listas_financeiro','centro_aprovadores','centro_diretores','aprovadores_config','nucleo_centros',
-                                                       'divisoes'))))
+                                                       'divisoes','poderes_config'))))
     and not (policyname in ('perfil_le', 'perfil_inclui', 'perfil_altera', 'perfil_apaga') and roles = '{authenticated}')),
   'catálogo: no `erp` só há as políticas sistema, conferencia, operacao e as de perfil, estas só para authenticated');
 
@@ -4577,6 +4580,8 @@ select pg_temp.como(null);
 insert into erp.usuarios (id, login_id, nome, papel) values (:'apv', :'apv', 'Aprovadora de acesso', 'leitura');
 delete from erp.aprovadores_acesso;
 insert into erp.aprovadores_acesso values (:'apv');
+-- divisões e ligar centro: aprova quem tem o poder de aprovar (Moises, 28/11/2026)
+insert into erp.poderes_config (user_id, tipo, aprovar) values (:'apv', 'divisoes', true), (:'apv', 'ligar_centro', true);
 update erp.regra_acesso set minimo = 1;
 update erp.regras_mudanca_acesso set exige_aprovacao = true where tabela = 'divisoes';
 select pg_temp.como(:'ti');
@@ -4595,6 +4600,7 @@ select pg_temp.ok(:'mdv_sit' = 'aplicada' and exists (select 1 from erp.divisoes
 select b as benef from unnest(erp._beneficiarios_acesso('divisoes', jsonb_build_object('centro_custo_id', :'cc_mkt'), null)) b
   join erp.usuarios u on u.id = b and u.ativo and not u.administrador and not u.so_sucessao order by b limit 1 \gset
 insert into erp.aprovadores_acesso values (:'benef');
+insert into erp.poderes_config (user_id, tipo, aprovar) values (:'benef', 'divisoes', true);
 select pg_temp.como(:'ti');
 select erp.pedir_mudanca_acesso('divisoes', 'incluir', jsonb_build_object('centro_custo_id', :'cc_mkt', 'nome', 'Feiras', 'naturezas', pg_temp.folhas()), 'Feiras') as mdv3 \gset
 select pg_temp.como(:'benef');
@@ -4602,6 +4608,7 @@ select pg_temp.erro_igual(format($$select erp.decidir_mudanca_acesso(%L, true)$$
   'Quem ganha acesso com a mudança não a aprova', 'divisão: quem tem acesso ao centro não aprova a divisão nova dele');
 select pg_temp.como(null);
 delete from erp.aprovadores_acesso where user_id = :'benef';
+delete from erp.poderes_config where user_id = :'benef';
 select pg_temp.como(:'ti');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('divisoes', 'alterar', jsonb_build_object('id', %L, 'centro_custo_id', %L), 'x')$$, :'dv_pdv', :'cc_obra'),
   'O pedido de divisão só cria (centro, nível de cima, nome e naturezas), renomeia e desativa', 'divisão: o pedido não muda a divisão de centro');
@@ -10773,93 +10780,172 @@ select pg_temp.ok((select count(*) from api.lancamento_opcoes() j, jsonb_array_e
 select pg_temp.como(null);
 rollback;
 
-\echo '# centros e divisões pela tela (api.centros_arvore e companhia, Moises, 28/11/2026)'
+\echo '# centros e divisões pela tela, com os poderes de configuração (Moises, 28 e 30/11/2026)'
 select pg_temp.como(null);
 begin;
 select pg_temp.sis();
 alter table erp.centros_custo disable trigger t_teste_libera;
 alter table erp.divisoes disable trigger t_teste_libera;
 delete from erp.aprovadores_acesso; insert into erp.aprovadores_acesso values (:'diretor2');
+delete from erp.poderes_config where user_id <> :'ti';   -- só os poderes desta seção
 update erp.regra_acesso set minimo = 1;
 update erp.regras_mudanca_acesso set exige_aprovacao = true where tabela = 'divisoes';
 select pg_temp.volta();
+\set cd_n3 '40000000-0000-0000-0000-0000000000e1'
+select pg_temp.sis();
+insert into erp.nucleos_economicos (id, empresa_id, tipo, nome) values (:'cd_n3', :'spe', 'outro', 'Loja E');
+select pg_temp.volta();
 create temp table cd_nat as select array[pg_temp.nat('05.01.04')] a, array[pg_temp.nat('05.01.04'), pg_temp.nat('05.01.03')] b;
 grant select on cd_nat to public;
+-- os poderes: só o master dá, pela tela; a sócia aprova centros, divisões e ligações
+select pg_temp.como(:'ti');
+select pg_temp.erro_igual(format($$select api.salvar_poder(%L, 'centros', false, false, true)$$, :'diretor2'),
+  'Só o master dá e tira poderes de configuração', 'poderes: o administrador não dá poder');
+select pg_temp.erro_igual($$select api.poderes()$$, 'Só o master vê e dá poderes de configuração', 'poderes: só o master vê a tela');
+select pg_temp.falha(format($$insert into erp.poderes_config (user_id, tipo, aprovar) values (%L, 'centros', true)$$, :'ti'),
+  'poderes: ninguém grava direto na tabela');
+select pg_temp.como(:'diretor');
+select api.salvar_poder(:'diretor2', t, false, false, true) from unnest(array['centros','divisoes','ligar_centro']) t;
+select pg_temp.erro_igual(format($$select api.salvar_poder(%L, 'centros', true, false, true)$$, :'ti'),
+  'Administrador não aprova nada no ERP', 'poderes: o administrador (o TI) não recebe o poder de aprovar');
+select pg_temp.erro_igual(format($$select api.salvar_poder(%L, 'centros', true, false, false)$$, :'diretor'),
+  'O master já pode tudo', 'poderes: o master não entra na lista');
+select pg_temp.erro_igual($$select api.salvar_minimo_poder('centros', 0)$$, 'O mínimo de aprovações vai de 1 a 20', 'poderes: o mínimo é pelo menos 1');
+select pg_temp.ok((select jsonb_array_length(j->'tipos') = 5
+                          and (select (t->>'aprovadores')::int = 1 from jsonb_array_elements(j->'tipos') t where t->>'tipo' = 'centros')
+                          and (select (p->'poderes'->'centros'->>'pedir')::boolean and not (p->'poderes'->'centros'->>'aprovar')::boolean
+                                 from jsonb_array_elements(j->'pessoas') p where p->>'id' = :'ti')
+                          and not exists (select 1 from jsonb_array_elements(j->'pessoas') p where p->>'id' = :'diretor')
+                     from api.poderes() j),
+  'poderes: a tela traz os 5 tipos, quantos aprovam cada um e as marcas de cada pessoa (o TI pede em tudo; o master fora da lista)');
+select api.salvar_poder(:'leitor', 'naturezas', false, false, true);
+select pg_temp.erro_igual(format($$update erp.usuarios set administrador = true where id = %L$$, :'leitor'),
+  'Administrador não aprova nada no ERP: tire a pessoa das listas de aprovação antes', 'poderes: quem tem o poder de aprovar não vira administrador');
+select api.salvar_poder(:'leitor', 'naturezas', false, false, false);
+select pg_temp.como(null);
+select pg_temp.ok(not exists (select 1 from erp.poderes_config where user_id = :'leitor')
+                  and (select count(*) >= 2 from erp.eventos where tipo = 'poder_alterado' and registro = :'leitor')
+                  and exists (select 1 from erp.auditoria where tabela = 'poderes_config' and registro = :'leitor'),
+  'poderes: tirar todas as marcas tira a linha; cada mudança vira evento crítico e fica na auditoria');
 -- quem lê
 select pg_temp.como(:'leitor');
-select pg_temp.ok((select not (j->'pode'->>'centro')::boolean and not (j->'pode'->>'naturezas')::boolean
+select pg_temp.ok((select not (j->'pode'->'centro'->>'pedir')::boolean and not (j->'pode'->>'naturezas')::boolean
                           and jsonb_array_length(j->'centros') > 0 and jsonb_array_length(j->'naturezas') > 0
                      from api.centros_arvore() j),
   'árvore: quem só consulta vê os centros e as naturezas, sem poder mexer');
-select pg_temp.erro_igual($$select api.criar_centro('Centro do leitor', (select a from cd_nat), null)$$,
-  'Só o administrador cria centro de custo', 'árvore: quem só consulta não cria centro');
--- o tronco, pelo administrador (o TI)
+select pg_temp.erro_igual($$select api.criar_centro('Centro do leitor', (select a from cd_nat), null, 'x')$$,
+  'Você não tem poder para pedir mudanças em centros de custo', 'árvore: quem não tem poder não pede centro');
+-- o tronco: o TI pede, quem tem o poder de aprovar decide
 select pg_temp.como(:'ti');
-select pg_temp.ok((select (j->'pode'->>'centro')::boolean and (j->'pode'->>'divisao')::boolean and not (j->'pode'->>'na_hora')::boolean
-                     from api.centros_arvore() j), 'árvore: o administrador cria centro e pede divisão, mas não faz divisão na hora');
-select pg_temp.erro_igual($$select api.criar_centro('Sem naturezas', '{}', null)$$,
+select pg_temp.ok((select (j->'pode'->'centro'->>'pedir')::boolean and not (j->'pode'->'centro'->>'direto')::boolean
+                          and (j->'pode'->'divisao'->>'pedir')::boolean and not (j->'pode'->>'master')::boolean
+                     from api.centros_arvore() j), 'árvore: o TI pede centro e divisão, sem fazer na hora');
+select pg_temp.erro_igual($$select api.criar_centro('Sem naturezas', '{}', null, 'x')$$,
   'Marque as naturezas liberadas para lançamento no centro novo', 'centro novo: sem naturezas não nasce');
-select pg_temp.erro_igual($$select api.criar_centro('Galho', array[pg_temp.nat('05.01')], null)$$,
+select pg_temp.erro_igual($$select api.criar_centro('Galho', array[pg_temp.nat('05.01')], null, 'x')$$,
   'Só se liberam naturezas ativas do último nível', 'centro novo: natureza que não é do último nível não se libera');
-select pg_temp.erro_igual($$select api.criar_centro(' marketing ', (select a from cd_nat), null)$$,
-  'Já existe um centro de custo com este nome', 'centro novo: nome repetido (sem olhar maiúscula) é recusado');
-select pg_temp.erro_igual(format($$select api.criar_centro('Sem motivo', (select a from cd_nat), array[%L::uuid])$$, :'ne_vm'),
-  'Diga o motivo do pedido para ligar o centro no núcleo', 'centro novo: o administrador pede a ligação nos núcleos com motivo');
-select api.criar_centro('  Consórcios  ', (select b from cd_nat), array[:'ne_vm'::uuid], 'Cartas da Caixa') as cd_c \gset
+select pg_temp.erro_igual($$select api.criar_centro(' marketing ', (select a from cd_nat), null, 'x')$$,
+  'Já existe (ou já foi pedido) um centro de custo com este nome', 'centro novo: nome repetido (sem olhar maiúscula) é recusado');
+select pg_temp.erro_igual($$select api.criar_centro('Sem motivo', (select a from cd_nat), null)$$,
+  'Diga o motivo do pedido', 'centro novo: o pedido precisa de motivo');
+select pg_temp.erro_igual(format($$select api.criar_centro('Com núcleo', (select a from cd_nat), array[%L::uuid], 'x')$$, :'ne_vm'),
+  'O centro novo espera aprovação: ligue-o nos núcleos depois que ele for aprovado', 'centro novo: pedido não liga núcleo antes de existir');
+select api.criar_centro('  Consórcios  ', (select b from cd_nat), null, 'Cartas da Caixa') as cd_r \gset
+select (:'cd_r'::jsonb)->>'pedido' as cd_pc, (:'cd_r'::jsonb)->>'centro' as cd_c \gset
+select pg_temp.ok((:'cd_r'::jsonb)->>'situacao' = 'pendente' and not exists (select 1 from erp.centros_custo where id = :'cd_c')
+                  and (select tipo_poder = 'centros' and aprovacao = 'poder' and minimo = 1 and dados->>'nome' = 'Consórcios'
+                         from erp.mudancas_acesso where id = :'cd_pc'),
+  'centro novo: o pedido do TI espera a aprovação pela lista do poder, com o nome sem espaços');
+select pg_temp.erro_igual($$select api.criar_centro('consórcios', (select a from cd_nat), null, 'x')$$,
+  'Já existe (ou já foi pedido) um centro de custo com este nome', 'centro novo: o mesmo nome já pedido é recusado');
+select pg_temp.ok((select p->>'tabela' = 'centros_custo' and (p->>'meu')::boolean and not (p->>'posso_decidir')::boolean
+                     from api.centros_arvore() j, jsonb_array_elements(j->'pedidos') p where p->>'id' = :'cd_pc'),
+  'centro novo: o pedido aparece na árvore para quem pediu, sem poder decidir');
+select pg_temp.falha(format($$update erp.centros_custo set nome = 'Obra 2' where id = %L$$, :'cc_obra'),
+  'centro: o TI não grava mais direto (só pelo pedido)');
+select pg_temp.como(null);
+select pg_temp.ok(exists (select 1 from erp.notificacoes where user_id = :'diretor2' and tipo = 'poder_pedido'),
+  'centro novo: quem tem o poder de aprovar é avisado do pedido');
+select pg_temp.como(:'analista2');
+select pg_temp.ok(not exists (select 1 from erp.mudancas_acesso where id = :'cd_pc'), 'centro novo: quem não aprova nem pediu não vê o pedido');
+select pg_temp.erro_igual(format($$select api.decidir_pedido_divisao(%L, true, null)$$, :'cd_pc'),
+  'Pedido não encontrado', 'centro novo: quem não tem o poder de aprovar não decide');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok((select (p->>'posso_decidir')::boolean from api.centros_arvore() j, jsonb_array_elements(j->'pedidos') p where p->>'id' = :'cd_pc'),
+  'centro novo: quem tem o poder de aprovar vê e pode decidir');
+select pg_temp.ok(api.decidir_pedido_divisao(:'cd_pc', true, null) = 'aplicada', 'centro novo: aprovado, é aplicado');
+select pg_temp.como(null);
 select pg_temp.ok((select nome = 'Consórcios' and ativo from erp.centros_custo where id = :'cd_c')
                   and (select count(*) = 2 from erp.naturezas_liberadas where centro_custo_id = :'cd_c' and divisao_id is null)
-                  and not erp.centro_ligado(:'ne_vm', :'cd_c')
-                  and exists (select 1 from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
-                                and dados->>'centro_custo_id' = :'cd_c' and dados->>'nucleo_economico_id' = :'ne_vm'),
-  'centro novo (S-146): nasce com o nome sem espaços e as naturezas, e a ligação no núcleo fica pedida, não ligada');
+                  and exists (select 1 from erp.notificacoes where user_id = :'ti' and tipo = 'poder_encerrado')
+                  and exists (select 1 from erp.notificacoes where user_id = :'diretor' and tipo = 'poder_aplicado' and critico),
+  'centro novo: nasce com as naturezas; quem pediu é avisado e o master recebe o aviso crítico');
+-- ligar o centro nos núcleos: pedido do TI, aprovado por quem tem o poder
+select pg_temp.como(:'ti');
+select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, true)$$, :'cd_c', :'ne_vm'),
+  'Diga o motivo do pedido para ligar o centro no núcleo', 'ligar centro: o pedido precisa de motivo');
+select pg_temp.ok(api.ligar_centro(:'cd_c', :'ne_vm', true, 'Cartas na Vila Maria') = 'pendente' and not erp.centro_ligado(:'ne_vm', :'cd_c'),
+  'ligar centro (S-146): o pedido do TI fica pendente');
 select pg_temp.ok(api.ligar_centro(:'cd_c', :'ne_corp', true, 'Também no corporativo') = 'pendente'
                   and not erp.centro_ligado(:'ne_corp', :'cd_c'),
-  'ligar centro (S-146): o pedido do administrador fica pendente');
+  'ligar centro (S-146): outro núcleo, outro pedido');
 select pg_temp.falha(format($$insert into erp.nucleo_centros values (%L, %L, true)$$, :'ne_loja', :'cd_c'),
-  'ligar centro (S-146): o administrador não liga direto na tabela');
+  'ligar centro (S-146): o TI não liga direto na tabela');
 select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, true, 'de novo')$$, :'cd_c', :'ne_corp'),
   'Já há um pedido pendente para ligar este centro neste núcleo', 'ligar centro: o mesmo pedido pendente não se repete');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L, 'ligado', false), 'x')$$, :'ne_loja', :'cd_c'),
   'O pedido só liga o centro no núcleo; desligar é direto', 'ligar centro: o pedido direto sem ligado é recusado');
-select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L), 'x')$$, :'ne_loja', :'cd_c'),
-  'O pedido só liga o centro no núcleo; desligar é direto', 'ligar centro: o pedido direto sem dizer ligado é recusado');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L, 'ligado', true, 'outra', 1), 'x')$$, :'ne_loja', :'cd_c'),
   'O pedido de centro no núcleo só leva o núcleo, o centro e ligado', 'ligar centro: o pedido direto com outra chave é recusado');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'excluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', %L), 'x')$$, :'ne_vm', :'cd_c'),
   'O vínculo do centro com o núcleo não se apaga; desligue', 'ligar centro: o pedido de apagar é recusado');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('nucleo_centros', 'incluir', jsonb_build_object('nucleo_economico_id', %L, 'centro_custo_id', gen_random_uuid(), 'ligado', true), 'x')$$, :'ne_corp'),
   'Centro de custo não encontrado (ou desativado)', 'ligar centro: o pedido com centro que não existe é recusado');
-select pg_temp.ok((select p->>'tabela' = 'nucleo_centros' and not (p->>'posso_decidir')::boolean
-                     from api.centros_arvore() j, jsonb_array_elements(j->'pedidos') p
-                    where p->'dados'->>'nucleo_economico_id' = :'ne_corp' and p->'dados'->>'centro_custo_id' = :'cd_c'),
-  'ligar centro: o pedido aparece na árvore para quem pediu, sem poder decidir');
--- quem ganha com a ligação não aprova
+-- quem ganha com a ligação não aprova; sem outro aprovador, o pedido vai ao master
 select pg_temp.sis();
 insert into erp.centro_aprovadores (centro_custo_id, user_id) values (:'cd_c', :'diretor2');
 select pg_temp.volta();
 select pg_temp.como(:'diretor2');
 select pg_temp.erro_igual(format($$select api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente' and dados->>'nucleo_economico_id' = %L and dados->>'centro_custo_id' = %L), true, null)$$, :'ne_vm', :'cd_c'),
   'Quem ganha acesso com a mudança não a aprova', 'ligar centro: o gestor da área do centro não aprova a ligação');
+select pg_temp.como(:'ti');
+select api.ligar_centro(:'cd_c', :'cd_n3', true, 'Na loja') as cd_l3 \gset
+select pg_temp.ok(:'cd_l3' = 'pendente'
+                  and (select aprovacao = 'master' from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                         and dados->>'nucleo_economico_id' = :'cd_n3' and dados->>'centro_custo_id' = :'cd_c'),
+  'ligar centro: sem aprovador que não ganhe acesso, o pedido vai ao master');
+select pg_temp.como(null);
+select pg_temp.ok(exists (select 1 from erp.notificacoes n join erp.eventos e on e.id = n.evento_id
+                           where n.user_id = :'diretor' and n.tipo = 'poder_pedido' and e.dados->>'aprovacao' = 'master'),
+  'ligar centro: o master é avisado do pedido que caiu nele');
 select pg_temp.sis();
 delete from erp.centro_aprovadores where centro_custo_id = :'cd_c';
 select pg_temp.volta();
 select pg_temp.como(:'diretor2');
+select pg_temp.erro_igual(format($$select api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente' and dados->>'nucleo_economico_id' = %L and dados->>'centro_custo_id' = %L), true, null)$$, :'cd_n3', :'cd_c'),
+  'Só o master decide este pedido', 'ligar centro: o pedido do master não é decidido por outro');
 select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
                     and dados->>'nucleo_economico_id' = :'ne_vm' and dados->>'centro_custo_id' = :'cd_c'), true, null) = 'aplicada',
-  'ligar centro: o aprovador de acesso aprova e o pedido é aplicado');
+  'ligar centro: quem tem o poder de aprovar aprova e o pedido é aplicado');
 select pg_temp.ok(erp.centro_ligado(:'ne_vm', :'cd_c'), 'ligar centro: aprovado, o centro passa a valer no núcleo');
--- o pedido que ficou velho (a linha nasceu no meio do caminho) não trava: fica obsoleto
 select pg_temp.como(:'diretor');
+select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
+                    and dados->>'nucleo_economico_id' = :'cd_n3' and dados->>'centro_custo_id' = :'cd_c'), false, 'Loja fechada') = 'recusada',
+  'ligar centro: o master recusa o pedido que caiu nele');
+-- o pedido que ficou velho (a linha nasceu no meio do caminho) não trava: fica obsoleto
 insert into erp.nucleo_centros values (:'ne_corp', :'cd_c', true);
 select pg_temp.como(:'diretor2');
 select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
                     and dados->>'nucleo_economico_id' = :'ne_corp' and dados->>'centro_custo_id' = :'cd_c'), true, null) = 'obsoleta',
   'ligar centro: aprovar o pedido de uma ligação que já existe o deixa obsoleto, sem erro');
--- desligar é direto; religar volta a ser pedido; o master liga na hora
+-- desligar é direto para quem tem o poder; religar volta a ser pedido; o master liga na hora
+select pg_temp.como(:'leitor');
+select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, false)$$, :'cd_c', :'ne_vm'),
+  'Você não tem poder para ligar e desligar centro de custo em núcleo', 'desligar centro: quem não tem o poder não desliga');
 select pg_temp.como(:'ti');
 select api.ligar_centro(:'cd_c', :'ne_vm', false) as cd_l1 \gset
 select pg_temp.ok(:'cd_l1' = 'aplicada' and not erp.centro_ligado(:'ne_vm', :'cd_c'),
-  'desligar centro: o administrador desliga na hora');
+  'desligar centro: quem tem o poder de ligar desliga na hora');
 select pg_temp.ok(api.ligar_centro(:'cd_c', :'ne_vm', true, 'Volta a valer') = 'pendente' and not erp.centro_ligado(:'ne_vm', :'cd_c'),
   'religar centro: volta a ser pedido');
 select api.cancelar_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'nucleo_centros' and situacao = 'pendente'
@@ -10868,21 +10954,69 @@ select pg_temp.como(:'diretor');
 select api.ligar_centro(:'cd_c', :'ne_vm', true) as cd_l2 \gset
 select pg_temp.ok(:'cd_l2' = 'aplicada' and erp.centro_ligado(:'ne_vm', :'cd_c'),
   'ligar centro: o master liga na hora, sem motivo');
+-- renomear, desativar e reativar o centro: pedido; o poder de fazer direto vale na hora
 select pg_temp.como(:'ti');
-select api.alterar_centro(:'cd_c', 'Consórcios BKM', null);
-select pg_temp.erro_igual(format($$select api.alterar_centro(%L, 'Obra', null)$$, :'cd_c'),
-  'Já existe um centro de custo com este nome', 'centro: não se renomeia para o nome de outro');
+select pg_temp.erro_igual(format($$select api.alterar_centro(%L, 'Obra', null, 'x')$$, :'cd_c'),
+  'Já existe (ou já foi pedido) um centro de custo com este nome', 'centro: não se renomeia para o nome de outro');
+select pg_temp.erro_igual(format($$select api.alterar_centro(%L, 'Consórcios', null, 'x')$$, :'cd_c'),
+  'Nada a mudar', 'centro: pedido que não muda nada é recusado');
+select pg_temp.ok(api.alterar_centro(:'cd_c', 'Consórcios BKM', null, 'Nome da holding') = 'pendente'
+                  and (select nome = 'Consórcios' from erp.centros_custo where id = :'cd_c'),
+  'centro: renomear é pedido');
+select pg_temp.erro_igual(format($$select api.alterar_centro(%L, null, false, 'x')$$, :'cd_c'),
+  'Já há um pedido pendente para mudar este centro de custo', 'centro: um pedido de mudança por vez');
+select pg_temp.como(:'diretor');
+select api.salvar_poder(:'ti', 'centros', false, false, false);
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'centros_custo' and situacao = 'pendente'
+                    and dados->>'id' = :'cd_c'), true, null) = 'obsoleta'
+                  and (select nome = 'Consórcios' from erp.centros_custo where id = :'cd_c'),
+  'centro: quem pediu perdeu o poder de pedir; aprovar deixa o pedido obsoleto, sem aplicar');
+select pg_temp.como(:'diretor');
+select api.salvar_poder(:'ti', 'centros', true, false, false);
+select api.salvar_poder(:'gestor', 'centros', false, true, false);
+select pg_temp.como(:'gestor');
+select api.alterar_centro(:'cd_c', null, false) as cd_a1 \gset
+select pg_temp.ok(:'cd_a1' = 'aplicada' and (select not ativo from erp.centros_custo where id = :'cd_c'),
+  'centro: quem tem o poder de fazer direto desativa na hora, sem motivo');
+select pg_temp.como(null);
+select pg_temp.ok((select aprovacao = 'direto' and tipo_poder = 'centros' and pedida_por = :'gestor'
+                     from erp.mudancas_acesso where tabela = 'centros_custo' and dados->>'id' = :'cd_c' and situacao = 'aplicada'
+                     order by pedida_em desc limit 1)
+                  and exists (select 1 from erp.notificacoes n join erp.eventos e on e.id = n.evento_id
+                               where n.user_id = :'diretor' and n.tipo = 'poder_aplicado' and n.critico and e.dados->>'aprovacao' = 'direto'),
+  'centro: o feito direto fica registrado como pedido aplicado e o master recebe o aviso crítico');
+select pg_temp.como(:'ti');
+select pg_temp.erro_igual(format($$select api.ligar_centro(%L, %L, true, 'x')$$, :'cd_c', :'cd_n3'),
+  'Centro de custo não encontrado (ou desativado)', 'ligar centro: centro desativado não se liga');
+select pg_temp.ok(api.alterar_centro(:'cd_c', null, true, 'Voltou a ter cartas') = 'pendente', 'centro: reativar é pedido');
+-- o mínimo do tipo: com 2, a sócia sozinha não basta e o pedido vai ao master
+select pg_temp.como(:'diretor');
+select api.salvar_minimo_poder('centros', 2);
+select pg_temp.como(:'ti');
+select (api.criar_centro('Seguros', (select a from cd_nat), null, 'Seguro de obra'))->>'pedido' as cd_pm \gset
+select pg_temp.ok((select aprovacao = 'master' from erp.mudancas_acesso where id = :'cd_pm'),
+  'mínimo: sem aprovadores bastantes para o mínimo do tipo, o pedido vai ao master');
+select pg_temp.como(:'diretor2');
+select api.decidir_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'centros_custo' and situacao = 'pendente'
+                    and dados->>'id' = :'cd_c'), true, null) as cd_a2 \gset
+select pg_temp.ok(:'cd_a2' = 'aplicada' and (select ativo from erp.centros_custo where id = :'cd_c'),
+  'centro: o pedido feito com mínimo 1 continua valendo com um voto');
+select pg_temp.como(:'diretor');
+select pg_temp.ok(api.decidir_pedido_divisao(:'cd_pm', true, null) = 'aplicada', 'mínimo: o master decide o pedido que caiu nele');
+select api.salvar_minimo_poder('centros', 1);
 select pg_temp.como(null);
 select pg_temp.ok(exists (select 1 from erp.auditoria where tabela = 'centros_custo' and registro = :'cd_c'),
-  'centro: criar e renomear ficam na auditoria');
+  'centro: criar e mudar ficam na auditoria');
 select pg_temp.falha(format($$delete from erp.centros_custo where id = %L$$, :'cd_c'), 'centro: não se apaga, nem pelo sistema');
--- o galho: o administrador pede, o aprovador de acesso decide
+-- o galho: o TI pede, quem tem o poder de aprovar decide
 select pg_temp.como(:'ti');
 select api.pedir_divisao('incluir', jsonb_build_object('centro_custo_id', :'cd_c', 'nome', ' Cartas ', 'naturezas', (select to_jsonb(a) from cd_nat)),
                          'Uma divisão por carta') ->> 'pedido' as cd_p1 \gset
-select pg_temp.ok((select situacao = 'pendente' and dados->>'nome' = 'Cartas' from erp.mudancas_acesso where id = :'cd_p1')
+select pg_temp.ok((select situacao = 'pendente' and aprovacao = 'poder' and tipo_poder = 'divisoes' and dados->>'nome' = 'Cartas'
+                     from erp.mudancas_acesso where id = :'cd_p1')
                   and not exists (select 1 from erp.divisoes where centro_custo_id = :'cd_c'),
-  'divisão pela tela: o pedido do administrador fica pendente, com o nome sem espaços');
+  'divisão pela tela: o pedido do TI fica pendente, com o nome sem espaços');
 select pg_temp.erro_igual(format($$select api.pedir_divisao('incluir', jsonb_build_object('centro_custo_id', %L, 'nome', 'cartas', 'naturezas', (select to_jsonb(a) from cd_nat)), 'x')$$, :'cd_c'),
   'Já existe (ou já foi pedida) uma divisão com este nome no mesmo lugar', 'divisão pela tela: o mesmo nome já pedido no mesmo lugar é recusado');
 select pg_temp.ok((select p->>'posso_decidir' = 'false' and (p->>'meu')::boolean
@@ -10890,12 +11024,23 @@ select pg_temp.ok((select p->>'posso_decidir' = 'false' and (p->>'meu')::boolean
   'divisão pela tela: quem pediu vê o pedido e não o decide');
 select pg_temp.como(:'diretor2');
 select pg_temp.ok((select (p->>'posso_decidir')::boolean from api.centros_arvore() j, jsonb_array_elements(j->'pedidos') p where p->>'id' = :'cd_p1'),
-  'divisão pela tela: o aprovador de acesso pode decidir');
+  'divisão pela tela: quem tem o poder de aprovar divisões pode decidir');
 select pg_temp.ok(api.decidir_pedido_divisao(:'cd_p1', true, null) = 'aplicada', 'divisão pela tela: aprovada, é aplicada');
 select id as cd_d1 from erp.divisoes where centro_custo_id = :'cd_c' and nome = 'Cartas' \gset
 select pg_temp.ok((select count(*) = 1 from erp.naturezas_liberadas where divisao_id = :'cd_d1')
                   and not exists (select 1 from erp.naturezas_liberadas where centro_custo_id = :'cd_c' and divisao_id is null),
   'divisão pela tela: nasce com as naturezas marcadas e o centro passa a ser a soma');
+-- a exigência de aprovação das regras de acesso não dispensa o poder
+select pg_temp.sis();
+update erp.regras_mudanca_acesso set exige_aprovacao = false where tabela = 'divisoes';
+select pg_temp.volta();
+select pg_temp.como(:'ti');
+select pg_temp.ok((api.pedir_divisao('alterar', jsonb_build_object('id', :'cd_d1', 'nome', 'Cartas de crédito'), 'Nome completo'))->>'situacao' = 'pendente',
+  'divisão pela tela: sem a exigência na regra de acesso, o pedido de quem só pede continua esperando aprovação');
+select pg_temp.sis();
+update erp.regras_mudanca_acesso set exige_aprovacao = true where tabela = 'divisoes';
+select pg_temp.volta();
+select api.cancelar_pedido_divisao((select id from erp.mudancas_acesso where tabela = 'divisoes' and situacao = 'pendente' and dados->>'id' = :'cd_d1'));
 -- o master faz na hora; o primeiro nível abaixo copia a lista do de cima
 select pg_temp.como(:'diretor');
 select pg_temp.ok((select j->>'situacao' = 'aplicada'
@@ -10935,7 +11080,8 @@ select pg_temp.falha($$select api.salvar_modelo_naturezas('Do leitor', (select a
 select pg_temp.como(null);
 select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                where n.nspname = 'api' and p.proname in ('centros_arvore','criar_centro','alterar_centro','ligar_centro',
-                                     'pedir_divisao','decidir_pedido_divisao','cancelar_pedido_divisao','salvar_naturezas','salvar_modelo_naturezas')
+                                     'pedir_divisao','decidir_pedido_divisao','cancelar_pedido_divisao','salvar_naturezas','salvar_modelo_naturezas',
+                                     'poderes','salvar_poder','salvar_minimo_poder')
                                  and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
   'árvore: as funções da tela são invoker e anon não as executa');
 rollback;

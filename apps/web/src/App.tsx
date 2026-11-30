@@ -11,6 +11,7 @@ import { Contratos } from './pages/Contratos';
 import { ContasPagar } from './pages/ContasPagar';
 import { Empresas } from './pages/Empresas';
 import { Centros } from './pages/Centros';
+import { Poderes } from './pages/Poderes';
 
 export function App() {
   const { sessao, carregando, eu, euCarregando, euErro } = useSessao();
@@ -32,6 +33,7 @@ export function App() {
         <Route path="/contratos/:id?" element={<Contratos />} />
         <Route path="/empresas/:id?" element={<Empresas />} />
         <Route path="/centros/:id?" element={<Centros />} />
+        <Route path="/poderes/:id?" element={<Poderes />} />
         <Route path="*" element={<Navigate to="/contas-a-pagar" replace />} />
       </Routes>
     </Moldura>
