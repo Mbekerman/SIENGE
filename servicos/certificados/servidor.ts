@@ -58,6 +58,7 @@ async function google(): Promise<string> {
   return token.v;
 }
 const SM = 'https://secretmanager.googleapis.com/v1';
+const NAO_GUARDOU = 'O envio ficou registrado, mas não consegui guardar o certificado: a busca continua com o anterior. Tente de novo';
 
 /** Grava o PEM numa versão nova do segredo da empresa; cria o segredo (com os rótulos que a busca procura) se faltar.
  *  A conta não tem secrets.get nem leitura: a criação devolve 409 quando o segredo já existe. */
@@ -69,23 +70,29 @@ async function gravarSegredo(empresa: string, pem: string): Promise<void> {
     body: JSON.stringify({ replication: { userManaged: { replicas: [{ location: REGIAO }] } },
                            labels: { 'busca-notas': 'certificado', empresa: rotuloEmpresa(empresa) } }),
   });
-  if (!cria.ok && cria.status !== 409) { log('segredo não criado', { status: cria.status }); throw new Recusa(502, 'Não consegui guardar o certificado'); }
+  if (!cria.ok && cria.status !== 409) { log('segredo não criado', { status: cria.status }); throw new Recusa(502, NAO_GUARDOU); }
   const v = await fetch(`${SM}/projects/${PROJETO}/secrets/${nome}:addVersion`, {
     method: 'POST', headers: h, signal: AbortSignal.timeout(20_000),
     body: JSON.stringify({ payload: { data: Buffer.from(pem, 'utf8').toString('base64') } }),
   });
-  if (!v.ok) { log('versão não gravada', { status: v.status }); throw new Recusa(502, 'Não consegui guardar o certificado'); }
+  if (!v.ok) { log('versão não gravada', { status: v.status }); throw new Recusa(502, NAO_GUARDOU); }
 }
 
-// Limite por login: 10 tentativas a cada 10 minutos (a senha errada conta).
+// Limite por login: 10 tentativas a cada 10 minutos (a senha errada conta), e 30 no total do serviço no mesmo prazo
+// (o limite roda antes do banco conferir o login, então um token novo ganha balde novo; o teto geral segura isso).
 const tentativas = new Map<string, number[]>();
+let geral: number[] = [];
 function passa(jwt: string): boolean {
   const agora = Date.now();
+  geral = geral.filter((t) => t > agora - 10 * 60_000);
+  if (geral.length >= 30) return false;
   const chave = jwt.slice(-32);
   const l = (tentativas.get(chave) ?? []).filter((t) => t > agora - 10 * 60_000);
   if (l.length >= 10) return false;
-  l.push(agora); tentativas.set(chave, l);
-  if (tentativas.size > 5000) tentativas.clear();
+  l.push(agora); geral.push(agora);
+  tentativas.delete(chave); tentativas.set(chave, l);
+  // o Map guarda a ordem de inserção: sai a entrada mais antiga, nunca todas
+  while (tentativas.size > 5000) tentativas.delete(tentativas.keys().next().value as string);
   return true;
 }
 
@@ -131,11 +138,12 @@ createServer(async (req, res) => {
     const cnpj = await rpc<string>(jwt, 'certificado_autorizar', { p_empresa: p.empresa });
     // 2. abre e confere
     const c = conferir(await abrirPfx(p.pfx, p.senha), cnpj);
-    // 3. guarda
-    await gravarSegredo(p.empresa, c.pem);
-    // 4. registra (e o banco avisa o master)
+    // 3. registra antes de guardar (S-148, falha fechada): o master é avisado mesmo que a gravação falhe, e a tela mostra
+    //    "não em uso" até a busca ler o certificado; o contrário deixaria a busca usar um certificado sem registro nem aviso
     await rpc(jwt, 'registrar_certificado', { p_empresa: p.empresa, p_cnpj: cnpj, p_titular: c.titular,
                                               p_valido_ate: c.validoAte.toISOString(), p_impressao: c.impressao });
+    // 4. guarda
+    await gravarSegredo(p.empresa, c.pem);
     log('certificado gravado', { empresa: p.empresa.slice(0, 8), valido_ate: c.validoAte.toISOString() });
     return json(res, 200, { titular: c.titular, valido_ate: c.validoAte.toISOString() });
   } catch (e) {

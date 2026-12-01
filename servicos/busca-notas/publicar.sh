@@ -107,7 +107,7 @@ case "${1:-}" in
     openssl pkcs12 -legacy -in "$PFX" -nodes -passin "file:$T/senha" -out "$T/pem"
   grep -q 'PRIVATE KEY' "$T/pem" && grep -q 'BEGIN CERTIFICATE' "$T/pem" || { echo "O .pfx não tem chave e certificado." >&2; exit 1; }
   openssl x509 -in "$T/pem" -noout -subject -enddate | sed 's/^/  /'
-  S="notas-cert-${EMP:0:8}"
+  S="notas-cert-$EMP"   # id inteiro (S-148)
   segredo "$S" "$T/pem"
   gcloud secrets update "$S" --update-labels "busca-notas=certificado,empresa=${EMP//-/_}" >/dev/null
   rm -rf "$T"; rm -f "$PFX"

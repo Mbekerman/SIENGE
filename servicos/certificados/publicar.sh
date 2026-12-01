@@ -9,7 +9,7 @@
 # - conta própria erp-certificados, sem papel nenhum além do papel erpCertificadosEscrita: criar segredo e acrescentar
 #   versão. Não lê segredo nenhum, não lista, não apaga, não muda permissão. Acrescentar versão só nos notas-cert-*
 #   (condição); criar segredo não aceita condição pelo nome no Secret Manager, então fica sem ela (um segredo criado com
-#   outro nome não é lido por ninguém: a busca só lê notas-cert-<8 primeiros do id da empresa do rótulo).
+#   outro nome não é lido por ninguém: a busca só lê notas-cert-<id da empresa do rótulo>).
 # - o login da pessoa é conferido pelo banco em cada pedido (master, AF e AD); a chave do Supabase é a publicável.
 # Para desfazer: gcloud run services delete erp-certificados-dev --region southamerica-east1 ;
 #                gcloud run services update erp-web-dev --region southamerica-east1 --remove-env-vars CERTIFICADOS_URL

@@ -27,16 +27,28 @@ async function certificadosDoCofre(projeto: string): Promise<[string, string][]>
   if (!r0.ok) throw new Error(`metadados: ${r0.status}`);
   const h = { authorization: `Bearer ${((await r0.json()) as { access_token: string }).access_token}` };
   const SM = 'https://secretmanager.googleapis.com/v1';
-  const lista = await fetch(`${SM}/projects/${projeto}/secrets?pageSize=250`, { headers: h, signal: AbortSignal.timeout(20_000) });
-  if (!lista.ok) throw new Error(`lista dos certificados: ${lista.status}`);
-  const segredos = (((await lista.json()) as { secrets?: { name: string; labels?: Record<string, string> }[] }).secrets ?? []);
-  const saida: [string, string][] = [];
+  // os segredos de certificado: notas-cert-<id inteiro da empresa> (desde dez/2026) ou, os antigos, notas-cert-<8
+  // primeiros do id>; o nome tem de ser o da empresa do rótulo, e o de id inteiro vale mais que o antigo
+  const segredos: { name: string; labels?: Record<string, string> }[] = [];
+  let pagina = '';
+  do {
+    const lista = await fetch(`${SM}/projects/${projeto}/secrets?pageSize=250${pagina ? `&pageToken=${encodeURIComponent(pagina)}` : ''}`,
+      { headers: h, signal: AbortSignal.timeout(20_000) });
+    if (!lista.ok) throw new Error(`lista dos certificados: ${lista.status}`);
+    const j = (await lista.json()) as { secrets?: { name: string; labels?: Record<string, string> }[]; nextPageToken?: string };
+    segredos.push(...(j.secrets ?? []));
+    pagina = j.nextPageToken ?? '';
+  } while (pagina);
+  const escolhido = new Map<string, string>();
   for (const sg of segredos) {
     const id = (sg.labels?.empresa ?? '').replace(/_/g, '-');
-    // o nome tem de ser o da empresa do rótulo (notas-cert-<8 primeiros do id>): um segredo com outro nome não fala por ela
-    if (sg.labels?.['busca-notas'] !== 'certificado' || !UUID.test(id) || !sg.name.endsWith(`/secrets/notas-cert-${id.slice(0, 8)}`)) continue;
-    if (saida.some(([e]) => e === id)) throw new Error('dois certificados para a mesma empresa: ' + id.slice(0, 8));
-    const v = await fetch(`${SM}/${sg.name}/versions/latest:access`, { headers: h, signal: AbortSignal.timeout(20_000) });
+    if (sg.labels?.['busca-notas'] !== 'certificado' || !UUID.test(id)) continue;
+    if (sg.name.endsWith(`/secrets/notas-cert-${id}`)) escolhido.set(id, sg.name);
+    else if (sg.name.endsWith(`/secrets/notas-cert-${id.slice(0, 8)}`) && !escolhido.has(id)) escolhido.set(id, sg.name);
+  }
+  const saida: [string, string][] = [];
+  for (const [id, nome] of escolhido) {
+    const v = await fetch(`${SM}/${nome}/versions/latest:access`, { headers: h, signal: AbortSignal.timeout(20_000) });
     if (!v.ok) { saida.push([id, '']); continue; }   // a rodada da empresa acusa o erro e as outras seguem
     const dados = ((await v.json()) as { payload?: { data?: string } }).payload?.data ?? '';
     saida.push([id, Buffer.from(dados, 'base64').toString('utf8')]);
@@ -97,9 +109,6 @@ async function main() {
       try {
         const { chave, certs } = lerPem(pems.get(id) ?? '');
         const x = new X509Certificate(certs[0]);
-        // a tela Empresas mostra a validade do certificado em uso de verdade
-        try { await banco.certificadoVisto(id, new Date(x.validTo), createHash('sha256').update(x.raw).digest('hex')); }
-        catch (e) { log.certificadoNaoRegistrado = String((e as Error)?.message ?? e).slice(0, 100); }
         const dias = Math.floor((new Date(x.validTo).getTime() - Date.now()) / 86_400_000);
         log.certificadoVenceEmDias = dias;
         if (dias < 0) throw new Error('certificado vencido');
@@ -107,6 +116,9 @@ async function main() {
         if (!cnpj || !/^\d{14}$/.test(cnpj)) throw new Error('empresa sem CNPJ ou inativa no ERP');
         // o e-CNPJ da ICP-Brasil traz o CNPJ no nome; a SEFAZ e o ADN aceitam a mesma raiz (8 primeiros dígitos)
         if (!`${x.subject}\n${x.subjectAltName ?? ''}`.includes(cnpj.slice(0, 8))) throw new Error('o certificado não é desta empresa');
+        // a tela Empresas mostra a validade do certificado em uso de verdade (só depois de conferir prazo e CNPJ)
+        try { await banco.certificadoVisto(id, new Date(x.validTo), createHash('sha256').update(x.raw).digest('hex')); }
+        catch (e) { log.certificadoNaoRegistrado = String((e as Error)?.message ?? e).slice(0, 100); }
         const agent = new Agent({ key: chave, cert: certs.join('\n'), ca: [...rootCertificates, ...extra], keepAlive: true, maxSockets: 1 });
         const chavePriv = createPrivateKey(chave);
         const assinador = { certificadoB64: x.raw.toString('base64'), assinar: (s: string) => createSign('RSA-SHA1').update(s, 'utf8').sign(chavePriv, 'base64') };

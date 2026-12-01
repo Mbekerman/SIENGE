@@ -86,6 +86,7 @@ export function conferir(pemBruto: string, cnpj: string, agora = new Date()): Co
   return { pem: `${chaves[0]}\n${ordem.join('\n')}\n`, titular: titular.slice(0, 300), validoAte, impressao };
 }
 
-/** O segredo da empresa: o nome curto (8 primeiros do id) que a publicação já usava. */
-export const nomeSegredo = (empresa: string) => `notas-cert-${empresa.slice(0, 8)}`;
+/** O segredo da empresa: notas-cert-<id inteiro> (S-148: com só os 8 primeiros, duas empresas com o mesmo começo
+ *  gravariam uma no segredo da outra). Os antigos, de 8, a busca ainda lê enquanto não houver o de id inteiro. */
+export const nomeSegredo = (empresa: string) => `notas-cert-${empresa}`;
 export const rotuloEmpresa = (empresa: string) => empresa.replace(/-/g, '_');

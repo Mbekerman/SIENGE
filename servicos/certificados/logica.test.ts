@@ -64,5 +64,5 @@ test('o pedido: empresa, arquivo e senha conferidos antes de qualquer coisa', ()
   assert.throws(() => lerPedido({ empresa, pfx: 'YWJj', senha: 'a\nb' }), /Senha inválida/);
   assert.throws(() => lerPedido({ empresa, pfx: '%%%', senha: 's' }), /Arquivo inválido/);
   assert.throws(() => lerPedido({ empresa, pfx: Buffer.alloc(70_000).toString('base64'), senha: 's' }), /não parece/);
-  assert.equal(nomeSegredo(empresa), 'notas-cert-2dca25cd');
+  assert.equal(nomeSegredo(empresa), `notas-cert-${empresa}`);
 });
