@@ -12,7 +12,7 @@ import { readdirSync, readFileSync, existsSync } from 'node:fs';
 import { rootCertificates } from 'node:tls';
 import { join } from 'node:path';
 import { bancoPg } from './banco.ts';
-import { rodadaAdn, rodadaSefaz, rodadaCiencia, type Rede, type Resumo } from './ciclo.ts';
+import { comTentativas, rodadaAdn, rodadaSefaz, rodadaCiencia, type Rede, type Resumo } from './ciclo.ts';
 
 const ADN = process.env.NOTAS_ADN ?? 'https://adn.nfse.gov.br/contribuintes';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -58,7 +58,11 @@ async function main() {
   const sha1b64 = (s: string) => createHash('sha1').update(s, 'utf8').digest('base64');
   let falhou = false;
   try {
-    for (const id of empresas) {
+    // a ordem gira a cada hora, para nenhuma empresa ficar sempre por último; e uma pausa entre elas
+    const giro = new Date().getUTCHours() % empresas.length;
+    const ordem = [...empresas.slice(giro), ...empresas.slice(0, giro)];
+    for (const [n, id] of ordem.entries()) {
+      if (n > 0) await ritmo.pausa(5_000);
       const log: Record<string, unknown> = { empresa: id.slice(0, 8) };
       try {
         const { chave, certs } = lerPem(readFileSync(join(dir, id, 'pem'), 'utf8'));
@@ -75,7 +79,8 @@ async function main() {
         const assinador = { certificadoB64: x.raw.toString('base64'), assinar: (s: string) => createSign('RSA-SHA1').update(s, 'utf8').sign(chavePriv, 'base64') };
         const rede: Rede = {
           adn: async (nsu, c) => {
-            const r = await http(agent, `${ADN}/DFe/${nsu}?cnpjConsulta=${c}&lote=true`, 'GET', { Accept: 'application/json' });
+            const r = await comTentativas(() => http(agent, `${ADN}/DFe/${nsu}?cnpjConsulta=${c}&lote=true`, 'GET', { Accept: 'application/json' }),
+              [5_000, 30_000], ritmo.pausa);
             let corpo: unknown = {};
             try { corpo = JSON.parse(r.corpo); } catch { /* corpo não JSON fica vazio */ }
             return { status: r.status, corpo };

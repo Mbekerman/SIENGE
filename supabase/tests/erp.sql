@@ -2405,8 +2405,11 @@ insert into erp.parcelas (titulo_id, numero, vencimento, valor) values ('8200000
 insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual) values
   ('82000000-0000-0000-0000-000000000023', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
 select erp.confirmar_titulo('82000000-0000-0000-0000-000000000023');
--- 5.000 da nota + 5.000 do pedido (mesmo fornecedor) + 200 da caução usada com ele em novembro
-select pg_temp.ok((select acumulado = 10200 from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000023'),
+-- 5.000 da nota + 5.000 do pedido (mesmo fornecedor) + 200 da caução usada com ele, que só conta quando o teste roda em
+-- novembro (o título da caução nasce com a competência do dia em que roda; em dezembro de 2026 este teste quebrou)
+select pg_temp.ok((select acumulado = 10000 + coalesce((select t.valor from erp.titulos t where t.id = :'tc'
+                     and t.competencia = '2026-11-01'), 0)
+                     from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000023'),
   'adiantamento: só cobre nota do mesmo núcleo e centro do pedido');
 -- S-069 e S-070, em dezembro, com o fornecedor 05: outro núcleo não cobre; a cobertura não passa da
 -- linha; o que foi abatido num título sem cobertura já foi usado
@@ -2460,14 +2463,19 @@ select pg_temp.ok((select sum(c.valor) = 1000 and min(c.adiantamento_id::text) =
                    from erp.titulo_coberturas c join erp.titulo_rateios tr on tr.id = c.rateio_id
                    where tr.titulo_id = '82000000-0000-0000-0000-000000000031'),
   'adiantamento: o abatido num título sem cobertura já foi usado, e pedido de outro núcleo não cobre');
--- dez/26: 2.000 + 1.000 + 3.000 + (5.000 − 1.000) = 10.000
-select pg_temp.ok((select acumulado = 10000 from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000031'),
+-- dez/26: 2.000 + 1.000 + 3.000 + (5.000 − 1.000) = 10.000, mais os 300 da caução liberada ao mesmo fornecedor quando o
+-- teste roda em dezembro (o título da liberação nasce com a competência do dia em que roda)
+select pg_temp.ok((select acumulado = 10000 + coalesce((select t.valor from erp.titulos t where t.id = :'tl'
+                     and t.competencia = '2026-12-01'), 0)
+                     from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000031'),
   'adiantamento: o acumulado desconta só a cobertura que houve');
 -- a nota 32, na Loja 2, é coberta só até a própria parte (500 dos 1.000)
 select erp.confirmar_titulo('82000000-0000-0000-0000-000000000032');
 select pg_temp.ok((select sum(c.valor) = 500 from erp.titulo_coberturas c join erp.titulo_rateios tr on tr.id = c.rateio_id
                    where tr.titulo_id = '82000000-0000-0000-0000-000000000032')
-                  and (select acumulado = 10000 from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000032'),
+                  and (select acumulado = 10000 + coalesce((select t.valor from erp.titulos t where t.id = :'tl'
+                         and t.competencia = '2026-12-01'), 0)
+                         from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-000000000032'),
   'adiantamento: a cobertura não passa da parte da linha');
 -- título coberto e depois abatido pelo mesmo adiantamento consome uma vez só
 insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
