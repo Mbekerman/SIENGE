@@ -130,3 +130,4 @@ Decisões do Moises, ainda sem código (relatadas pela thread do de-para):
 - **Segredo da API como Basic** no ambiente de nuvem, restrito a `api.sienge.com.br` e `/bkmincorporadora/`.
 - **Ordem de migração:** espelho → contas a pagar e medições → suprimentos, orçamento e obra → contas a receber e banco → fiscal e contábil.
 - **Credenciais do Sienge só no servidor**, nunca no navegador.
+- **Mover galho de divisão** (Moises, 1º/dez/2026): só dentro do mesmo centro de custo; indo para outro primeiro nível valem o acesso e a alçada do novo lugar, por pedido aprovado com a prévia de quem ganha e perde visão; galho com lançamento não se move: o antigo é desativado e um novo é criado no lugar novo (num pedido só, copiando nomes e naturezas).

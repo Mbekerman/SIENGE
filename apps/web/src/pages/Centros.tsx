@@ -4,7 +4,9 @@
 // (o de cima mostra a soma), os núcleos em que o centro vale e os pedidos pendentes. As regras são as do banco
 // (migrations 20261128000100_api_centros_divisoes e 20261130000100_erp_poderes_config): centro, divisão e ligar centro em
 // núcleo seguem os poderes que o master dá (pedir, fazer direto, aprovar; tela Poderes de configuração); o master faz na
-// hora; as naturezas de cada nível mudam na hora pelo master, administrador, AF, AO e AD. Mover galho ainda não existe.
+// hora; as naturezas de cada nível mudam na hora pelo master, administrador, AF, AO e AD. Mover galho (Moises, 01/12/2026;
+// migration 20261201000100_erp_mover_galho): só dentro do mesmo centro, pelo mesmo pedido da divisão, com a prévia de quem
+// ganha e perde visão; o galho com lançamento não se move: é recriado no lugar novo e o antigo é desativado.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
@@ -12,7 +14,7 @@ import { Alerta, Cab, Carregando, Chip, Gaveta, Ic, Kv, Secao, Vazio } from '../
 import { acha, usePagina } from '../lib/navegar';
 import { normal } from '../lib/format';
 import { mensagemErro, rpc } from '../lib/supabase';
-import type { ArvoreCentros } from '../lib/tipos';
+import type { ArvoreCentros, PreviaMover } from '../lib/tipos';
 
 type Arv = ArvoreCentros;
 type Div = Arv['divisoes'][number];
@@ -45,6 +47,8 @@ export function Centros() {
   const a = q.data;
   const nova = sp.get('nova');                       // 'centro' ou o id do nível de cima
   const abrirNova = (v: string | null) => { const n = new URLSearchParams(sp); if (v) n.set('nova', v); else n.delete('nova'); setSp(n); };
+  const mover = sp.get('mover') === '1';             // a gaveta de mover o nível aberto
+  const abrirMover = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('mover', '1'); else n.delete('mover'); setSp(n); };
   const [inativos, setInativos] = useState(false);
 
   const no: No | null = useMemo(() => {
@@ -94,8 +98,9 @@ export function Centros() {
             </>}
       </div>
       {a && nova && <Nova a={a} em={nova} fechar={() => abrirNova(null)} criado={id => { const n = new URLSearchParams(sp); n.delete('nova'); setSp(n); if (id) pg.abrir(id); }} />}
-      {a && !nova && pg.id && (
-        no ? <Detalhe key={pg.id} a={a} no={no} fechar={pg.fechar} novo={() => abrirNova(no.div?.id ?? no.centro.id)} />
+      {a && !nova && mover && no?.div && <Mover a={a} c={no.centro} d={no.div} fechar={() => abrirMover(false)} />}
+      {a && !nova && !(mover && no?.div) && pg.id && (
+        no ? <Detalhe key={pg.id} a={a} no={no} fechar={pg.fechar} novo={() => abrirNova(no.div?.id ?? no.centro.id)} mover={() => abrirMover(true)} />
           : ped ? <DetPedido a={a} p={ped} fechar={pg.fechar} />
           : <Gaveta titulo="Centro ou divisão" fechar={pg.fechar}><Vazio t="Não encontrado." /></Gaveta>
       )}
@@ -176,7 +181,7 @@ function useRecarregar() {
 // ---------------------------------------------------------------------------------------------------------------------
 // Gaveta do nível
 // ---------------------------------------------------------------------------------------------------------------------
-function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; novo: () => void }) {
+function Detalhe({ a, no, fechar, novo, mover }: { a: Arv; no: No; fechar: () => void; novo: () => void; mover: () => void }) {
   const recarregar = useRecarregar();
   const { centro: c, div: d } = no;
   const ativo = d ? d.ativa : c.ativo;
@@ -205,6 +210,7 @@ function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; 
       pe={podeNome || (podeNovo && ativo && (!d || d.nivel < 4)) ? <>
         {ativo && podeNovo && (!d || d.nivel < 4) && <button className="btn" onClick={novo}><Ic n="add" s={18} />{d ? 'Adicionar nível abaixo' : 'Adicionar divisão'}</button>}
         <span className="esp" />
+        {podeNome && d && ativo && <button className="btn t" disabled={pedidos.length > 0} onClick={mover}>Mover</button>}
         {podeNome && <button className={`btn t ${ativo ? 'cr' : ''}`} disabled={mudar.isPending || pedidos.length > 0 || (ativo && !!d && filhosAtivos.length > 0)}
           title={ativo && d && filhosAtivos.length ? 'Desative antes os níveis abaixo' : undefined}
           onClick={() => mudar.mutate({ ativo: !ativo })}>{ativo ? 'Desativar' : 'Reativar'}</button>}
@@ -213,7 +219,7 @@ function Detalhe({ a, no, fechar, novo }: { a: Arv; no: No; fechar: () => void; 
         erro={mudar.error ? mensagemErro(mudar.error) : ''} gravar={n => mudar.mutate({ nome: n })} />
       {aviso && <Alerta c="at" t={aviso} />}
       <Kv l={[['Onde fica', d ? trilha : null], ['Nível', d ? `Divisão nível ${d.nivel}` : 'Centro de custo']]} />
-      {pedidos.map(p => <PedidoLinha key={p.id} p={p} />)}
+      {pedidos.map(p => <PedidoLinha key={p.id} a={a} p={p} />)}
       {folha
         ? <NaturezasDoNivel key={(d ?? c).id} a={a} centro={c.id} divisao={d?.id ?? null} lista={propria} pode={a.pode.naturezas && ativo} recarregar={recarregar} />
         : <Secao t={`Naturezas: a soma dos níveis abaixo (${naturezasDe(a, c.id, d?.id ?? null, propria).size})`}>
@@ -392,13 +398,18 @@ function Nucleos({ a, c, recarregar }: { a: Arv; c: Cen; recarregar: () => void 
 // ---------------------------------------------------------------------------------------------------------------------
 // Pedidos
 // ---------------------------------------------------------------------------------------------------------------------
-function textoPedido(p: Ped) {
+function textoPedido(p: Ped, a?: Arv) {
   if (p.operacao === 'incluir') return `Criar “${p.dados.nome}”`;
+  if ('mae_id' in p.dados) {
+    const m = a?.divisoes.find(d => d.id === p.dados.mae_id);
+    const para = m ? m.nome : 'direto no centro';
+    return p.dados.recriar ? `Recriar em “${para}” e desativar este` : `Mover para “${para}”`;
+  }
   if (p.dados.nome && p.antes && p.dados.nome !== p.antes.nome) return `Renomear para “${p.dados.nome}”`;
   return (p.dados.ativa ?? p.dados.ativo) ? 'Reativar' : 'Desativar';
 }
 
-function PedidoLinha({ p, texto }: { p: Ped; texto?: string }) {
+function PedidoLinha({ a, p, texto }: { a?: Arv; p: Ped; texto?: string }) {
   const recarregar = useRecarregar();
   const [just, setJust] = useState<string | null>(null);
   const decidir = useMutation({ mutationFn: (sim: boolean) => rpc<string>('decidir_pedido_divisao', { p_pedido: p.id, p_aprova: sim, p_justificativa: sim ? null : just }), onSuccess: recarregar });
@@ -406,7 +417,7 @@ function PedidoLinha({ p, texto }: { p: Ped; texto?: string }) {
   const erro = decidir.error ?? cancelar.error;
   return (
     <div className="cd-ped">
-      <div><b>{texto ?? textoPedido(p)}</b> <Chip t="Aguardando aprovação" c="at" /></div>
+      <div><b>{texto ?? textoPedido(p, a)}</b> <Chip t="Aguardando aprovação" c="at" /></div>
       <div className="sec peq">{p.meu ? 'Você pediu' : `${p.pedida_por ?? 'Alguém'} pediu`} · {p.motivo} · {p.votos} de {p.minimo} {p.minimo === 1 ? 'aprovação' : 'aprovações'}</div>
       {erro && <span className="lt-erro">{mensagemErro(erro)}</span>}
       {just != null && <textarea className="lt-in" rows={2} autoFocus placeholder="Por que recusa?" value={just} onChange={e => setJust(e.target.value)} />}
@@ -437,7 +448,100 @@ function DetPedido({ a, p, fechar }: { a: Arv; p: Ped; fechar: () => void }) {
   return (
     <Gaveta titulo={p.dados.nome ?? 'Pedido'} sub={<Chip t="Aguardando aprovação" c="at" />} fechar={fechar}>
       <Kv l={[['Onde fica', [c?.nome, ...caminho(a, mae ?? null)].filter(Boolean).join(' › ')], ['Nível', `Divisão nível ${(mae?.nivel ?? 0) + 1}`]]} />
-      <PedidoLinha p={p} />
+      <PedidoLinha a={a} p={p} />
+    </Gaveta>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mover galho: para baixo de outro nível do mesmo centro (ou direto no centro); com lançamento, recria no lugar novo
+// ---------------------------------------------------------------------------------------------------------------------
+const CENTRO = '__centro';
+
+function Mover({ a, c, d, fechar }: { a: Arv; c: Cen; d: Div; fechar: () => void }) {
+  const recarregar = useRecarregar();
+  const [destino, setDestino] = useState('');
+  const [motivo, setMotivo] = useState('');
+  const [tentou, setTentou] = useState(false);
+
+  // o galho (ele e os de baixo) não recebe a si mesmo; a altura dele decide até onde cabe (4 níveis abaixo do centro)
+  const doGalho = new Set<string>();
+  const juntar = (id: string) => { doGalho.add(id); for (const f of filhosDe(a, c.id, id)) juntar(f.id); };
+  juntar(d.id);
+  const altura = (id: string): number => 1 + Math.max(0, ...ativosDe(a, c.id, id).map(f => altura(f.id)));
+  const h = altura(d.id);
+  const destinos = [
+    ...(d.mae ? [{ id: CENTRO, nome: `${c.nome} (direto no centro, nível 1)` }] : []),
+    ...a.divisoes.filter(x => x.centro === c.id && x.ativa && !doGalho.has(x.id) && x.id !== d.mae && x.nivel + h <= 4)
+      .map(x => ({ id: x.id, nome: [...caminho(a, x)].join(' › ') }))
+      .sort((x, y) => x.nome.localeCompare(y.nome, 'pt-BR')),
+  ];
+  const sozinho = !ativosDe(a, c.id, d.mae).some(x => x.id !== d.id);
+  const alvo = destino && destino !== CENTRO ? a.divisoes.find(x => x.id === destino) ?? null : null;
+  const alvoNome = destino === CENTRO ? c.nome : alvo?.nome ?? '';
+  const viraSoma = !!alvo && !ativosDe(a, c.id, alvo.id).length;
+
+  const previa = useQuery({
+    queryKey: ['previa_mover', d.id, destino], enabled: !!destino && !sozinho,
+    queryFn: () => rpc<PreviaMover>('previa_mover', { p_divisao: d.id, p_destino: destino === CENTRO ? null : destino }),
+  });
+  const p = previa.data;
+  const direto = a.pode.divisao.direto;
+  const falta: string[] = [];
+  if (!destino) falta.push('o destino');
+  if (!direto && !motivo.trim()) falta.push('o motivo');
+
+  const enviar = useMutation({
+    mutationFn: () => rpc<{ situacao: string }>('pedir_divisao', {
+      p_operacao: 'alterar',
+      p_dados: { id: d.id, mae_id: destino === CENTRO ? null : destino, ...(p?.em_uso ? { recriar: true } : {}) },
+      p_motivo: motivo.trim() || (p?.em_uso ? 'Recriar no novo lugar pela tela' : 'Mover pela tela'),
+    }),
+    onSuccess: () => { recarregar(); fechar(); },
+  });
+  const ir = () => { setTentou(true); if (!falta.length && p) enviar.mutate(); };
+  const rotulo = p?.em_uso ? (direto ? 'Recriar no novo lugar' : 'Pedir para recriar') : (direto ? 'Mover' : 'Pedir para mover');
+
+  return (
+    <Gaveta titulo={`Mover “${d.nome}”`} fechar={fechar} pe={<>
+      {enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
+        : tentou && falta.length ? <span className="lt-erro"><Ic n="warn" s={18} />Falta {falta.join(', ')}.</span> : <span className="esp" />}
+      <button className="btn t" onClick={fechar}>Cancelar</button>
+      <button className="btn p" disabled={sozinho || enviar.isPending || (!!destino && !p)} onClick={ir}>{enviar.isPending ? 'Enviando…' : rotulo}</button>
+    </>}>
+      <Kv l={[['Onde fica', [c.nome, ...caminho(a, d)].join(' › ')], ['Nível', `Divisão nível ${d.nivel}`]]} />
+      {sozinho
+        ? <Alerta c="at" t={d.mae ? 'O nível de cima ficaria sem nenhum nível abaixo: crie antes outro nível nele.' : 'O centro ficaria sem nenhuma divisão: crie antes outra divisão nele.'} />
+        : <>
+            <label className="em-ap">
+              <span className="em-rot">Para baixo de</span>
+              <select className={`lt-in ${tentou && !destino ? 'err' : ''}`} value={destino} onChange={e => setDestino(e.target.value)} aria-label="Destino">
+                <option value="">Escolha o destino em {c.nome}</option>
+                {destinos.map(x => <option key={x.id} value={x.id}>{x.nome}</option>)}
+              </select>
+              <span className="sec peq">Só dentro do mesmo centro de custo, e o galho vai até 4 níveis abaixo do centro.</span>
+            </label>
+            {previa.isFetching && <Carregando />}
+            {previa.error && <Alerta c="cr" t={mensagemErro(previa.error)} />}
+            {p && <>
+              {p.em_uso
+                ? <p className="nt at">“{d.nome}” tem lançamentos e por isso não se move: é desativado aqui e recriado em “{alvoNome}” com o mesmo nome, os níveis abaixo e as naturezas. O que já foi lançado fica no antigo.</p>
+                : <p className="sec peq">“{d.nome}” vai com os níveis abaixo e as naturezas dele.</p>}
+              {viraSoma && <p className="nt at">“{alvo!.nome}” passa a ser a soma dos níveis abaixo e perde a lista própria de naturezas.</p>}
+              <Secao t="Quem vê muda">
+                {!p.ganham.length && !p.perdem.length && <p className="sec peq">Ninguém ganha nem perde visão: vale o acesso e a alçada do novo lugar.</p>}
+                {p.ganham.length > 0 && <Kv l={[['Passam a ver', p.ganham.join(', ')]]} />}
+                {p.perdem.length > 0 && <Kv l={[['Deixam de ver', p.perdem.join(', ')]]} />}
+              </Secao>
+            </>}
+            {(!direto || p) && (
+              <label className="em-ap">
+                <span className="em-rot">Motivo{direto ? ' (opcional)' : ''}</span>
+                <input className={`lt-in ${tentou && !direto && !motivo.trim() ? 'err' : ''}`} value={motivo} maxLength={200} onChange={e => setMotivo(e.target.value)} placeholder="Para quem vai aprovar" />
+                {!direto && <span className="sec peq">Mudar de lugar muda quem vê e a alçada, por isso passa por aprovação.</span>}
+              </label>
+            )}
+          </>}
     </Gaveta>
   );
 }
