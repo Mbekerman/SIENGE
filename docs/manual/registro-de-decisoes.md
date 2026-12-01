@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 1/dez/2026 | Nova empresa pela tela: master, AF e AD criam na hora; o master é avisado | [Empresas e empreendimentos](cadastros/empresas-e-empreendimentos.md) |
 | 1/dez/2026 | O certificado A1 de cada empresa entra pela tela Empresas; enviam e trocam o master, AF e AD; o arquivo e a senha só vão ao cofre do Google | [Empresas](cadastros/empresas-e-empreendimentos.md#tarefa-enviar-ou-trocar-o-certificado-digital-a1-da-empresa) |
 | 23/nov/2026 | Orçamento de área: um por núcleo econômico, centro e ano, por natureza, nível e mês; informativo, sem pré-aprovação e fora do acumulado da alçada | [Orçamento](financeiro/orcamento-e-fluxo-de-caixa.md#orçamento-de-área) |
 | 23/nov/2026 | O orçamento de área cria o gestor do centro e aprovam a AF com um AO do centro, ou o AD sozinho | [Orçamento](financeiro/orcamento-e-fluxo-de-caixa.md#orçamento-de-área) |
