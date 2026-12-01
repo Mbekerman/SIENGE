@@ -1073,7 +1073,7 @@ select pg_temp.ok(not exists (
        '_vejo_nota_recebida','_vejo_leitura_notas','buscar_nota_recebida','ignorar_nota_recebida','voltar_nota_recebida',
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
        '_no_grupo_notas','_cuido_pj','designar_notas','retirar_notas','classificar_emitente','decidir_pedido_emitente','usar_forma_do_cadastro',
-       'tem_poder','definir_poder','definir_minimo_poder',
+       'tem_poder','definir_poder','definir_minimo_poder','previa_mover',
        'certificado_autorizar','registrar_certificado')),
   'catálogo: das funções security definer, authenticated só executa as da lista (RPCs e conferências de quem está logado)');
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._aplicar_mudanca_acesso(uuid)', 'EXECUTE')
@@ -4599,7 +4599,7 @@ select pg_temp.ok(not exists (select 1 from erp.divisoes where id = :'dv_pdv'), 
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('divisoes', 'excluir', jsonb_build_object('id', %L), 'x')$$, :'dv_pdv'),
   'Divisão não se apaga; desative', 'divisão: o pedido não apaga divisão');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('divisoes', 'incluir', jsonb_build_object('centro_custo_id', %L, 'nome', 'X', 'criado_em', '2000-01-01'), 'x')$$, :'cc_mkt'),
-  'O pedido de divisão só cria (centro, nível de cima, nome e naturezas), renomeia e desativa', 'divisão: o pedido não escolhe a data de criação');
+  'O pedido de divisão só cria (centro, nível de cima, nome e naturezas), renomeia, desativa e move', 'divisão: o pedido não escolhe a data de criação');
 select pg_temp.como(:'apv');
 select erp.decidir_mudanca_acesso(:'mdv', true) as mdv_sit \gset
 select pg_temp.como(null);
@@ -4620,7 +4620,7 @@ delete from erp.aprovadores_acesso where user_id = :'benef';
 delete from erp.poderes_config where user_id = :'benef';
 select pg_temp.como(:'ti');
 select pg_temp.erro_igual(format($$select erp.pedir_mudanca_acesso('divisoes', 'alterar', jsonb_build_object('id', %L, 'centro_custo_id', %L), 'x')$$, :'dv_pdv', :'cc_obra'),
-  'O pedido de divisão só cria (centro, nível de cima, nome e naturezas), renomeia e desativa', 'divisão: o pedido não muda a divisão de centro');
+  'O pedido de divisão só cria (centro, nível de cima, nome e naturezas), renomeia, desativa e move', 'divisão: o pedido não muda a divisão de centro');
 select pg_temp.como(null);
 select user_id as mst from erp.master \gset
 select pg_temp.como(:'mst');
@@ -11080,11 +11080,92 @@ select pg_temp.ok((select nivel = 2 from erp.divisoes where id = :'cd_d2')
   'divisão pela tela: o 1º subnível copia a lista do de cima, que vira a soma');
 select pg_temp.erro_igual(format($$select api.salvar_naturezas(%L, %L, (select b from cd_nat))$$, :'cd_c', :'cd_d1'),
   'Este nível tem níveis abaixo: as naturezas dele são a soma das de baixo', 'naturezas: o nível com níveis abaixo não tem lista própria');
-select pg_temp.falha(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', null), null)$$, :'cd_d2'),
-  'divisão pela tela: mudar de lugar continua recusado');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', null), null)$$, :'cd_d2'),
+  'O nível de cima ficaria sem nenhum nível abaixo: crie antes outro nível nele', 'mover galho: o nível de cima não fica sem nenhum nível abaixo');
 select api.pedir_divisao('alterar', jsonb_build_object('id', :'cd_d2', 'nome', 'Carta 102'), null) ->> 'situacao' as cd_sit \gset
 select pg_temp.ok(:'cd_sit' = 'aplicada' and (select nome = 'Carta 102' from erp.divisoes where id = :'cd_d2'),
   'divisão pela tela: o master renomeia na hora');
+-- mover galho (Moises, 01/12/2026): só no mesmo centro; sem lançamento move; com lançamento recria no lugar novo
+select api.pedir_divisao('incluir', jsonb_build_object('mae_id', :'cd_d1', 'nome', 'Carta 103', 'copiar_de', :'cd_d2'), null) ->> 'divisao' as cd_d4 \gset
+select api.pedir_divisao('incluir', jsonb_build_object('centro_custo_id', :'cd_c', 'nome', 'Cartas novas', 'naturezas', (select to_jsonb(a) from cd_nat)), null) ->> 'divisao' as cd_d3 \gset
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L), null)$$, :'cd_d1', :'cd_d2'),
+  'Um nível não vai para baixo dele mesmo', 'mover galho: não vai para baixo dele mesmo');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L), null)$$, :'cd_d2', :'cd_d1'),
+  'Nada a mudar', 'mover galho: para o mesmo lugar não há o que mudar');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L, 'nome', 'Outra'), null)$$, :'cd_d2', :'cd_d3'),
+  'Mover é um pedido só: renomeie ou desative em outro pedido', 'mover galho: mover e renomear não vão no mesmo pedido');
+select pg_temp.sis();
+insert into erp.divisoes (id, centro_custo_id, nome) values ('46000000-0000-0000-0000-0000000000f1', :'cc_obra', 'Outro centro');
+select pg_temp.volta();
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', '46000000-0000-0000-0000-0000000000f1'), null)$$, :'cd_d2'),
+  'Só se move dentro do mesmo centro de custo', 'mover galho: só dentro do mesmo centro');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L, 'recriar', true), null)$$, :'cd_d2', :'cd_d3'),
+  'O nível não tem lançamentos: mova em vez de recriar', 'mover galho: sem lançamento, não se recria');
+select pg_temp.como(:'gestor');
+select pg_temp.erro_igual(format($$select api.previa_mover(%L, %L)$$, :'cd_d2', :'cd_d3'), 'Você não tem poder sobre divisões',
+  'mover galho: a prévia é de quem tem poder sobre divisões');
+select pg_temp.como(:'ti');
+select pg_temp.erro_igual(format($$select api.previa_mover(%L, '46000000-0000-0000-0000-0000000000f1')$$, :'cd_d2'),
+  'Só se move dentro do mesmo centro de custo', 'mover galho: a prévia recusa destino de outro centro (S-149)');
+select pg_temp.erro_igual(format($$update erp.divisoes set mae_id = %L where id = %L$$, :'cd_d3', :'cd_d2'),
+  'Divisão só se cria, renomeia ou desativa por pedido aprovado (erp.pedir_mudanca_acesso)', 'mover galho: mudar o nível de cima fora do pedido é recusado');
+select pg_temp.sis();
+select pg_temp.erro_igual(format($$update erp.divisoes set mae_id = %L where id = %L$$, :'cd_d3', :'cd_d2'),
+  'A divisão não muda de centro de custo, de nível de cima nem de data de criação', 'mover galho: nem o sistema muda o nível de cima fora do pedido');
+select pg_temp.volta();
+select pg_temp.como(:'ti');
+select (erp.previa_mover(:'cd_d2', :'cd_d3'))->>'em_uso' as cd_pv \gset
+select pg_temp.ok(:'cd_pv' = 'false', 'mover galho: a prévia diz que o galho não tem lançamento');
+select api.pedir_divisao('alterar', jsonb_build_object('id', :'cd_d2', 'mae_id', :'cd_d3'), 'Carta 102 é das novas') ->> 'pedido' as cd_mv \gset
+select pg_temp.ok((select situacao = 'pendente' and aprovacao = 'poder' from erp.mudancas_acesso where id = :'cd_mv')
+                  and (select mae_id = :'cd_d1' from erp.divisoes where id = :'cd_d2'),
+  'mover galho: o pedido do TI espera a aprovação, e nada muda antes');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(api.decidir_pedido_divisao(:'cd_mv', true, null) = 'aplicada', 'mover galho: aprovado, é aplicado');
+select pg_temp.ok((select mae_id = :'cd_d3' and raiz_id = :'cd_d3' and nivel = 2 from erp.divisoes where id = :'cd_d2')
+                  and not exists (select 1 from erp.naturezas_liberadas where divisao_id = :'cd_d3')
+                  and (select count(*) = 1 from erp.naturezas_liberadas where divisao_id = :'cd_d2'),
+  'mover galho: o galho vai com a lista dele, e o destino passa a ser a soma');
+-- com lançamento não move: recria no novo lugar e desativa o antigo
+select pg_temp.sis();
+insert into erp.orcamento_versoes (id, empresa_id, tipo, nome, data_base) values ('90000000-0000-0000-0000-0000000000f1', :'spe', 'aprovado', 'Teste mover', '2026-01-01');
+insert into erp.orcamento_linhas (versao_id, nucleo_economico_id, centro_custo_id, divisao_id, subdivisao_id, natureza_id, competencia, valor)
+values ('90000000-0000-0000-0000-0000000000f1', :'ne_vm', :'cd_c', :'cd_d1', :'cd_d4', (select a[1] from cd_nat), '2026-03-01', -100);
+select pg_temp.volta();
+select pg_temp.como(:'diretor');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L, 'recriar', true), null)$$, :'cd_d4', :'cd_d3'),
+  'O nível de cima ficaria sem nenhum nível abaixo: crie antes outro nível nele', 'mover galho: recriar também não deixa o de cima sem nível abaixo');
+select api.pedir_divisao('incluir', jsonb_build_object('mae_id', :'cd_d1', 'nome', 'Carta 104', 'copiar_de', :'cd_d4'), null) ->> 'divisao' as cd_d5 \gset
+-- S-147 no mover: quem tem a raiz do destino por exceção ganha acesso com a mudança; não faz direto nem aprova
+select pg_temp.sis();
+insert into erp.poderes_config (user_id, tipo, direto, aprovar) values (:'gestor', 'divisoes', true, true)
+  on conflict (user_id, tipo) do update set direto = true, aprovar = true;
+insert into erp.excecoes_divisao (user_id, nucleo_economico_id, divisao_id, nivel) values (:'gestor', :'ne_vm', :'cd_d3', 'leitor');
+select pg_temp.volta();
+select pg_temp.como(:'gestor');
+select api.pedir_divisao('alterar', jsonb_build_object('id', :'cd_d5', 'mae_id', :'cd_d2'), 'Carta 104 vai para as novas') as cd_s147m \gset
+select pg_temp.ok(:'cd_s147m'::jsonb ->> 'situacao' = 'pendente'
+                  and (select :'gestor'::uuid = any (beneficiarios) and aprovacao in ('poder', 'master') from erp.mudancas_acesso where id = (:'cd_s147m'::jsonb ->> 'pedido')::uuid)
+                  and (select mae_id = :'cd_d1' from erp.divisoes where id = :'cd_d5'),
+  'mover galho (S-147): quem ganha a raiz do destino por exceção não move direto: o pedido espera aprovação');
+select pg_temp.falha(format($$select api.decidir_pedido_divisao(%L, true, null)$$, :'cd_s147m'::jsonb ->> 'pedido'),
+  'mover galho (S-147): quem ganha acesso com o mover não aprova');
+select api.cancelar_pedido_divisao((:'cd_s147m'::jsonb ->> 'pedido')::uuid);
+select pg_temp.sis();
+delete from erp.excecoes_divisao where user_id = :'gestor' and divisao_id = :'cd_d3';
+delete from erp.poderes_config where user_id = :'gestor' and tipo = 'divisoes';
+select pg_temp.volta();
+select pg_temp.como(:'diretor');
+select pg_temp.erro_igual(format($$select api.pedir_divisao('alterar', jsonb_build_object('id', %L, 'mae_id', %L), null)$$, :'cd_d4', :'cd_d3'),
+  'O nível tem lançamentos e não se move: peça para recriar no novo lugar (o antigo é desativado)', 'mover galho: com lançamento não move');
+select (api.pedir_divisao('alterar', jsonb_build_object('id', :'cd_d4', 'mae_id', :'cd_d3', 'recriar', true), null)) ->> 'situacao' as cd_rc \gset
+select pg_temp.ok(:'cd_rc' = 'aplicada'
+                  and (select not ativa from erp.divisoes where id = :'cd_d4')
+                  and exists (select 1 from erp.divisoes x where x.mae_id = :'cd_d3' and x.nome = 'Carta 103' and x.ativa and x.id <> :'cd_d4'
+                               and exists (select 1 from erp.naturezas_liberadas l where l.divisao_id = x.id)),
+  'mover galho: recriar cria a cópia no destino, com as naturezas, e desativa o antigo');
+select pg_temp.ok(exists (select 1 from erp.orcamento_linhas where subdivisao_id = :'cd_d4'),
+  'mover galho: o lançamento fica no galho antigo');
 -- naturezas do último nível: AF, AO, AD mudam na hora
 select pg_temp.como(:'gestor');
 select pg_temp.falha(format($$select api.salvar_naturezas(%L, %L, (select b from cd_nat))$$, :'cd_c', :'cd_d2'),
