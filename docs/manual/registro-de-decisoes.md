@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 1/dez/2026 | Mover galho de divisão só dentro do mesmo centro; valem o acesso e a alçada do lugar novo, por pedido com prévia de quem ganha e perde visão; galho com lançamento não se move: desativa o antigo e cria um novo no destino (PR #157) | [Classificação](financeiro/classificacao.md#tarefa-montar-centros-e-divisões) |
 | 1/dez/2026 | O certificado A1 de cada empresa entra pela tela Empresas; enviam e trocam o master, AF e AD; o arquivo e a senha só vão ao cofre do Google | [Empresas](cadastros/empresas-e-empreendimentos.md#tarefa-enviar-ou-trocar-o-certificado-digital-a1-da-empresa) |
 | 30/nov/2026 | Poderes de configuração: o master dá a cada pessoa, por tipo (centros, núcleos, divisões, naturezas do plano, ligar centro em núcleo), Pedir, Fazer direto (com aviso crítico ao master) e Aprovar, com mínimo de aprovações por tipo (começa em 1); o TI começa com Pedir em tudo (PR #153) | [Classificação](financeiro/classificacao.md#poderes-de-configuração) |
 | 28/nov/2026 | Centros e divisões se montam e editam no sistema (Cadastros › Centros e divisões, PR #151); ligar um centro num núcleo é pedido aprovado pela lista de aprovadores de acesso (o master liga na hora; desligar é na hora) | [Classificação](financeiro/classificacao.md#tarefa-montar-centros-e-divisões) |

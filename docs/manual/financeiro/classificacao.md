@@ -266,7 +266,14 @@ Decidido pelo Moises em 16/nov/2026. "Dedução" quer dizer venda desfeita; "per
 5. **Renomear ou desativar:** na gaveta do nível, o nome se edita no lugar; **Desativar** fica no pé. Seguem o mesmo pedido da divisão nova. Só se desativa um nível depois de desativar os de baixo. Centro de custo não se apaga, só se desativa.
 6. **Naturezas do último nível:** na gaveta, com busca, **Marcar todas** e **Desmarcar todas**, **Aplicar um modelo** e **Salvar como modelo**. Master, administrador, AF, AO e AD mudam na hora; vale para os lançamentos novos.
 
-⏳ **Mover um galho** de lugar ainda não existe: espera as respostas do Moises às três perguntas da conversa do plano financeiro (só no mesmo centro ou não; acesso e alçada do lugar novo; o que vai junto).
+**Mover um galho** (✅ regras do Moises, 1/dez/2026; 🟡 tela no PR #157, ainda não juntado): na gaveta da divisão, **Mover**.
+- O destino é outro nível **do mesmo centro**, ou o próprio centro como nível 1. O galho vai com os níveis abaixo e as naturezas.
+- Indo para baixo de outro nível 1, passam a valer o acesso e a alçada do lugar novo. Antes de confirmar, a gaveta mostra quem passa a ver e quem deixa de ver.
+- **Galho com lançamento não se move** (rateio, previsão, orçamento, contrato ou livro, nele ou nos níveis abaixo): o botão vira **Recriar no novo lugar**, que num passo só desativa o galho antigo e cria um novo no destino com os mesmos nomes e naturezas. O que já foi lançado fica no antigo.
+- Se o destino ainda não tinha nível abaixo, passa a ser a soma dos de baixo e perde a lista própria de naturezas.
+- Segue os [poderes de configuração](#poderes-de-configuração) de divisões: sem **Fazer direto**, vira pedido com motivo obrigatório.
+
+![Mover um galho](../imagens/financeiro/mover-galho-desk.png)
 
 ![Centros e divisões no computador](../imagens/financeiro/centros-divisoes-desk.png)
 
