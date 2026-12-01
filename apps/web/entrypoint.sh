@@ -35,4 +35,12 @@ case "$LEITOR_URL" in
   *) falha "LEITOR_URL fora do formato https://<host>." ;;
 esac
 
+# O serviço dos certificados A1 (erp-certificados): mesma regra do leitor. Vazio, a tela Empresas só mostra o que há.
+case "$CERTIFICADOS_URL" in
+  "") ;;
+  https://*[!a-z0-9.-]*) falha "CERTIFICADOS_URL fora do formato https://<host>." ;;
+  https://?*) ;;
+  *) falha "CERTIFICADOS_URL fora do formato https://<host>." ;;
+esac
+
 exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile

@@ -1,0 +1,12 @@
+{
+  "name": "@erp-bkm/certificados",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "start": "node --experimental-strip-types servidor.ts",
+    "test": "node --test --experimental-strip-types *.test.ts"
+  },
+  "devDependencies": { "@types/node": "^22.10.2", "typescript": "^5.6.3" }
+}
