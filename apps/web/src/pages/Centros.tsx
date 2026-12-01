@@ -480,6 +480,9 @@ function Mover({ a, c, d, fechar }: { a: Arv; c: Cen; d: Div; fechar: () => void
   const alvo = destino && destino !== CENTRO ? a.divisoes.find(x => x.id === destino) ?? null : null;
   const alvoNome = destino === CENTRO ? c.nome : alvo?.nome ?? '';
   const viraSoma = !!alvo && !ativosDe(a, c.id, alvo.id).length;
+  // o primeiro nível de cada um: o acesso e a alçada ficam lá
+  const raiz = (x: Div): string => { const m = a.divisoes.find(y => y.id === x.mae); return m ? raiz(m) : x.id; };
+  const trocaRaiz = !!destino && (destino === CENTRO ? !!d.mae : raiz(alvo!) !== raiz(d));
 
   const previa = useQuery({
     queryKey: ['previa_mover', d.id, destino], enabled: !!destino && !sozinho,
@@ -529,9 +532,10 @@ function Mover({ a, c, d, fechar }: { a: Arv; c: Cen; d: Div; fechar: () => void
                 : <p className="sec peq">“{d.nome}” vai com os níveis abaixo e as naturezas dele.</p>}
               {viraSoma && <p className="nt at">“{alvo!.nome}” passa a ser a soma dos níveis abaixo e perde a lista própria de naturezas.</p>}
               <Secao t="Quem vê muda">
-                {!p.ganham.length && !p.perdem.length && <p className="sec peq">Ninguém ganha nem perde visão: vale o acesso e a alçada do novo lugar.</p>}
+                {!p.ganham.length && !p.perdem.length && <p className="sec peq">Ninguém ganha nem perde visão.</p>}
                 {p.ganham.length > 0 && <Kv l={[['Passam a ver', p.ganham.join(', ')]]} />}
                 {p.perdem.length > 0 && <Kv l={[['Deixam de ver', p.perdem.join(', ')]]} />}
+                {trocaRaiz && <p className="sec peq">A alçada também passa a ser a do novo lugar: valem as faixas e os aprovadores de lá.</p>}
               </Secao>
             </>}
             {(!direto || p) && (

@@ -1,5 +1,5 @@
 -- bkm_dev, 01/dez/2026: mover galho (divisão muda de lugar no mesmo centro; com lançamento, recria no lugar novo e
--- desativa o antigo) (migration 20261201000200). Colar inteiro no SQL Editor. Se algo falhar, dá erro e nada fica. O corpo
+-- desativa o antigo) (migration 20261201000100). Colar inteiro no SQL Editor. Se algo falhar, dá erro e nada fica. O corpo
 -- é o da migration (as funções recriadas conferem antes que a versão no banco é a esperada). O script só se dá os papéis
 -- donos das funções (sem herdar, só set) durante a transação e os tira antes do commit.
 begin;
@@ -196,6 +196,12 @@ begin
   end if;
   select * into g from erp.divisoes where id = p_divisao;
   if g.id is null then raise exception 'Divisão não encontrada'; end if;
+  -- S-149: o destino é conferido como no pedido (existe, mesmo centro, ativo), para a prévia não mostrar outro centro
+  if p_destino is not null and not exists (select 1 from erp.divisoes where id = p_destino) then raise exception 'Destino não encontrado'; end if;
+  if p_destino is not null and not exists (select 1 from erp.divisoes where id = p_destino and centro_custo_id = g.centro_custo_id) then
+    raise exception 'Só se move dentro do mesmo centro de custo';
+  end if;
+  if p_destino is not null and not exists (select 1 from erp.divisoes where id = p_destino and ativa) then raise exception 'O destino está desativado'; end if;
   v_em_uso := erp._divisao_em_uso(g.id);
   -- quem tem o primeiro nível de antes e o de depois (pelo modelo ou por exceção da divisão)
   select array_agg(distinct u) into v_antes from (
@@ -256,6 +262,18 @@ begin
     else
       select coalesce(m.raiz_id, m.id), m.nivel + 1 into new.raiz_id, new.nivel from erp.divisoes m where m.id = new.mae_id;
       if new.nivel > 4 then raise exception 'A divisão vai até 4 níveis abaixo do centro de custo'; end if;
+      if new.mae_id is distinct from old.mae_id then
+        -- defesa em profundidade (S-149): o destino é do mesmo centro, está ativo e não fecha ciclo
+        if not exists (select 1 from erp.divisoes m where m.id = new.mae_id and m.centro_custo_id = new.centro_custo_id and m.ativa) then
+          raise exception 'O nível de cima precisa ser do mesmo centro de custo e estar ativo';
+        end if;
+        if exists (with recursive acima(id, mae_id, n) as (
+                     select id, mae_id, 1 from erp.divisoes where id = new.mae_id
+                     union all select d.id, d.mae_id, acima.n + 1 from erp.divisoes d join acima on d.id = acima.mae_id where acima.n < 10)
+                   select 1 from acima where id = new.id) then
+          raise exception 'Um nível não vai para baixo dele mesmo';
+        end if;
+      end if;
     end if;
   elsif new.mae_id is distinct from old.mae_id or new.raiz_id is distinct from old.raiz_id or new.nivel <> old.nivel then
     raise exception 'A divisão não muda de centro de custo, de nível de cima nem de data de criação';
@@ -672,7 +690,9 @@ begin
        where centro_custo_id = (select centro_custo_id from erp.divisoes where id = (d->>'id')::uuid)
          and divisao_id is not distinct from (d->>'mae_id')::uuid;
     elsif d->'mae_id' is distinct from m.antes->'mae_id' or d ? 'recriar' then
-      -- mover galho: confere de novo (pode ter mudado enquanto o pedido esperava); não cabe mais, fica superado
+      -- mover galho: confere de novo (pode ter mudado enquanto o pedido esperava); não cabe mais, fica superado.
+      -- S-149: um mover de cada vez por centro, para dois aprovados juntos não validarem sobre o mesmo estado
+      perform pg_advisory_xact_lock(hashtextextended('erp.mover_galho:' || (select centro_custo_id::text from erp.divisoes where id = (d->>'id')::uuid), 0));
       begin
         perform erp._validar_mover(d);
       exception when raise_exception then
