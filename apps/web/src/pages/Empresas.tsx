@@ -103,13 +103,16 @@ function Certificado({ e }: { e: Empresa }) {
   if (q.isLoading) return <Secao t="Certificado A1"><Carregando /></Secao>;
   if (q.error) return <Secao t="Certificado A1"><p className="sec peq">{mensagemErro(q.error)}</p></Secao>;
   const c = q.data?.empresas.find(x => x.empresa_id === e.id);
-  const dias = c?.valido_ate ? Math.floor((new Date(c.valido_ate).getTime() - Date.now()) / DIA) : null;
-  const situacao = !c ? <Chip t="Sem certificado" c="ci" />
+  // certificado subido pelo Cloud Shell (antes da tela) não tem envio registrado: vale o que a busca viu
+  const semEnvio = Boolean(c && !c.enviado_em);
+  const validade = c?.valido_ate ?? c?.visto_valido_ate ?? null;
+  const dias = validade ? Math.floor((new Date(validade).getTime() - Date.now()) / DIA) : null;
+  const situacao = !c || dias === null ? <Chip t="Sem certificado" c="ci" />
     : dias !== null && dias < 0 ? <Chip t="Vencido" c="cr" />
     : dias !== null && dias <= 30 ? <Chip t={`Vence em ${dias} ${dias === 1 ? 'dia' : 'dias'}`} c="at" />
     : <Chip t="Válido" c="ok" />;
   const uso = !c ? null
-    : c.em_uso ? `Sim, desde ${dataHora(c.visto_em)}`
+    : c.em_uso || (semEnvio && c.visto_em) ? `Sim, visto em ${dataHora(c.visto_em)}`
     : c.visto_em ? 'Ainda não: a busca de notas usa o anterior até a próxima rodada'
     : 'Ainda não: entra na próxima rodada da busca de notas (de hora em hora)';
   const pode = Boolean(q.data?.posso_subir) && e.ativa;
@@ -118,8 +121,8 @@ function Certificado({ e }: { e: Empresa }) {
       <Kv l={[
         ['Situação', situacao],
         ['Titular', c?.titular],
-        ['Válido até', c?.valido_ate ? data(c.valido_ate) : null],
-        ['Enviado', c?.enviado_em ? `${dataHora(c.enviado_em)}${c.enviado_por ? ` por ${c.enviado_por}` : ''}` : null],
+        ['Válido até', validade ? data(validade) : null],
+        ['Enviado', c?.enviado_em ? `${dataHora(c.enviado_em)}${c.enviado_por ? ` por ${c.enviado_por}` : ''}` : semEnvio ? 'Antes da tela, pelo Cloud Shell' : null],
         ['Em uso na busca de notas', uso],
       ]} />
       {!c && <p className="sec peq">Sem o certificado, o sistema não busca as notas desta empresa na Receita e na Sefaz.</p>}
