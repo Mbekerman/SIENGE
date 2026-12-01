@@ -78,21 +78,27 @@ async function gravarSegredo(empresa: string, pem: string): Promise<void> {
   if (!v.ok) { log('versão não gravada', { status: v.status }); throw new Recusa(502, NAO_GUARDOU); }
 }
 
-// Limite por login: 10 tentativas a cada 10 minutos (a senha errada conta), e 30 no total do serviço no mesmo prazo
-// (o limite roda antes do banco conferir o login, então um token novo ganha balde novo; o teto geral segura isso).
+// Limite por login: 10 tentativas a cada 10 minutos (a senha errada conta). E 30 no total do serviço no mesmo prazo,
+// contadas só depois de o banco aceitar o login (assim quem não entrou não trava os envios dos outros).
+const DEZ_MIN = 10 * 60_000;
 const tentativas = new Map<string, number[]>();
-let geral: number[] = [];
 function passa(jwt: string): boolean {
   const agora = Date.now();
-  geral = geral.filter((t) => t > agora - 10 * 60_000);
-  if (geral.length >= 30) return false;
   const chave = jwt.slice(-32);
-  const l = (tentativas.get(chave) ?? []).filter((t) => t > agora - 10 * 60_000);
+  const l = (tentativas.get(chave) ?? []).filter((t) => t > agora - DEZ_MIN);
   if (l.length >= 10) return false;
-  l.push(agora); geral.push(agora);
+  l.push(agora);
   tentativas.delete(chave); tentativas.set(chave, l);
   // o Map guarda a ordem de inserção: sai a entrada mais antiga, nunca todas
   while (tentativas.size > 5000) tentativas.delete(tentativas.keys().next().value as string);
+  return true;
+}
+let geral: number[] = [];
+function passaGeral(): boolean {
+  const agora = Date.now();
+  geral = geral.filter((t) => t > agora - DEZ_MIN);
+  if (geral.length >= 30) return false;
+  geral.push(agora);
   return true;
 }
 
@@ -136,6 +142,7 @@ createServer(async (req, res) => {
     const p = lerPedido(corpo);
     // 1. o banco diz se a pessoa pode e qual o CNPJ (antes de abrir o arquivo)
     const cnpj = await rpc<string>(jwt, 'certificado_autorizar', { p_empresa: p.empresa });
+    if (!passaGeral()) throw new Recusa(429, 'Muitos envios agora; espere alguns minutos');
     // 2. abre e confere
     const c = conferir(await abrirPfx(p.pfx, p.senha), cnpj);
     // 3. registra antes de guardar (S-148, falha fechada): o master é avisado mesmo que a gravação falhe, e a tela mostra
