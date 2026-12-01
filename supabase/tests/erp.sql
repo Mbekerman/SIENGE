@@ -1073,7 +1073,8 @@ select pg_temp.ok(not exists (
        '_vejo_nota_recebida','_vejo_leitura_notas','buscar_nota_recebida','ignorar_nota_recebida','voltar_nota_recebida',
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
        '_no_grupo_notas','_cuido_pj','designar_notas','retirar_notas','classificar_emitente','decidir_pedido_emitente','usar_forma_do_cadastro',
-       'tem_poder','definir_poder','definir_minimo_poder')),
+       'tem_poder','definir_poder','definir_minimo_poder',
+       'certificado_autorizar','registrar_certificado')),
   'catálogo: das funções security definer, authenticated só executa as da lista (RPCs e conferências de quem está logado)');
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._aplicar_mudanca_acesso(uuid)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp.gerar_avisos_sucessao()', 'EXECUTE')
@@ -10021,13 +10022,13 @@ select pg_temp.sis();
 select pg_temp.ok(not exists (select 1 from pg_auth_members m join pg_roles r on r.oid = m.member where r.rolname = 'erp_busca_notas')
                   and not exists (select 1 from pg_auth_members m join pg_roles r on r.oid = m.roleid where r.rolname = 'erp_busca_notas')
                   and not exists (select 1 from information_schema.role_table_grants where grantee = 'erp_busca_notas')
-                  and (select count(*) = 7 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
+                  and (select count(*) = 8 from pg_proc p join pg_namespace s on s.oid = p.pronamespace
                         where s.nspname not in ('pg_catalog', 'information_schema') and s.nspname !~ '^pg_(temp|toast)'
                           and has_schema_privilege('erp_busca_notas', s.oid, 'USAGE')
                           and p.prorettype <> 'trigger'::regtype   -- função de gatilho não se chama direto
                           and has_function_privilege('erp_busca_notas', p.oid, 'EXECUTE'))
                   and not has_schema_privilege('erp_busca_notas', 'net', 'USAGE'),
-  'busca: o login do serviço não é membro de nada, não tem tabela e só executa as 7 funções dele (em nenhum esquema; nem o net)');
+  'busca: o login do serviço não é membro de nada, não tem tabela e só executa as 8 funções dele (em nenhum esquema; nem o net)');
 set session authorization erp_busca_notas;
 select pg_temp.ok(erp.busca_notas_empresa(:'spe') = '33333333000133', 'busca: o serviço lê o CNPJ da empresa');
 select erp.registrar_nota_recebida(:'spe', pg_temp.nota('nfe', '77777777000177', '321', 450), '<resNFe/>', false) as nb \gset
@@ -11110,6 +11111,52 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                      'poderes','salvar_poder','salvar_minimo_poder')
                                  and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
   'árvore: as funções da tela são invoker e anon não as executa');
+rollback;
+
+-- ---------------------------------------------------------------------------------------------
+\echo '# certificado A1 da empresa (master, AF e AD sobem; a busca registra o que viu)'
+begin;
+select pg_temp.sis();
+insert into erp.listas_financeiro (lista, user_id) values ('AF', :'analista'), ('AD', :'diretor2') on conflict do nothing;
+select pg_temp.volta();
+select pg_temp.como(:'leitor');
+select pg_temp.erro_igual($$select api.certificado_autorizar('$$ || :'spe' || $$')$$,
+  'Só o master, AF e AD sobem o certificado A1 da empresa', 'certificado: quem só consulta não sobe');
+select pg_temp.ok(not (api.certificados()->>'posso_subir')::boolean, 'certificado: a tela diz a quem só consulta que não sobe');
+select pg_temp.como(:'ti');
+select pg_temp.falha($$select api.certificado_autorizar('$$ || :'spe' || $$')$$, 'certificado: o administrador (TI) não sobe');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(api.certificado_autorizar(:'spe') = '33333333000133', 'certificado: AD sobe e recebe o CNPJ da empresa');
+select pg_temp.como(:'diretor');
+select pg_temp.ok(api.certificado_autorizar(:'spe') = '33333333000133', 'certificado: o master sobe');
+select pg_temp.como(:'analista');
+select pg_temp.ok(api.certificado_autorizar(:'spe') = '33333333000133', 'certificado: AF sobe');
+select pg_temp.erro_igual($$select api.registrar_certificado('$$ || :'spe' || $$', '44444444000144', 'OUTRA:44444444000144', now() + interval '1 year', repeat('a', 64))$$,
+  'O certificado não é desta empresa', 'certificado: CNPJ de outra empresa é recusado');
+select pg_temp.erro_igual($$select api.registrar_certificado('$$ || :'spe' || $$', '33333333000133', 'SPE:33333333000133', now() - interval '1 day', repeat('a', 64))$$,
+  'Certificado vencido', 'certificado: vencido é recusado');
+select api.registrar_certificado(:'spe', '33333333000133', 'SPE:33333333000133', now() + interval '1 year', repeat('a', 64));
+select pg_temp.ok((select e->>'enviado_por' = 'Rafael' and not (e->>'em_uso')::boolean
+                     from jsonb_array_elements(api.certificados()->'empresas') e where e->>'empresa_id' = :'spe'),
+  'certificado: o envio fica com quem mandou e ainda não está em uso');
+select pg_temp.falha($$update erp.certificados_empresa set valido_ate = now() + interval '10 years'$$,
+  'certificado: ninguém grava direto na tabela');
+select pg_temp.falha($$select erp.registrar_certificado_visto('$$ || :'spe' || $$', now() + interval '1 year', repeat('a', 64))$$,
+  'certificado: quem está logado não registra o que a busca viu');
+select pg_temp.como(null);
+select pg_temp.ok(exists (select 1 from erp.notificacoes n join erp.master m on m.user_id = n.user_id where n.tipo = 'certificado_a1'),
+  'certificado: o master é avisado');
+set session authorization erp_busca_notas;
+select erp.registrar_certificado_visto(:'spe', now() + interval '1 year', repeat('a', 64));
+reset session authorization;
+select pg_temp.como(:'leitor');
+select pg_temp.ok((select (e->>'em_uso')::boolean from jsonb_array_elements(api.certificados()->'empresas') e where e->>'empresa_id' = :'spe'),
+  'certificado: depois que a busca vê o mesmo certificado, ele está em uso (e todo membro vê a validade)');
+select pg_temp.como(null);
+select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                               where n.nspname = 'api' and p.proname in ('certificados','certificado_autorizar','registrar_certificado')
+                                 and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
+  'certificado: as funções da tela são invoker e anon não as executa');
 rollback;
 
 \echo '# fim'

@@ -34,3 +34,7 @@ export const DOMINIO = 'bkm.com.br';
  *  lança só à mão. Só https (ou http://localhost no desenvolvimento). */
 const LEITOR = (meta('erp-leitor-url') ?? (import.meta.env.VITE_LEITOR_URL as string | undefined))?.replace(/\/$/, '');
 export const LEITOR_URL = LEITOR && /^(https:\/\/[a-z0-9.-]+|http:\/\/localhost(:\d+)?)$/.test(LEITOR) ? LEITOR : undefined;
+/** Endereço do serviço dos certificados A1 (erp-certificados no Cloud Run): recebe o .pfx e a senha e grava no cofre
+ *  do Google. Sem ele, a tela Empresas só mostra o certificado em uso. */
+const CERTS = (meta('erp-certificados-url') ?? (import.meta.env.VITE_CERTIFICADOS_URL as string | undefined))?.replace(/\/$/, '');
+export const CERTIFICADOS_URL = CERTS && /^(https:\/\/[a-z0-9.-]+|http:\/\/localhost(:\d+)?)$/.test(CERTS) ? CERTS : undefined;

@@ -16,6 +16,10 @@
 #   bash publicar.sh --rodar     roda de novo (espera a janela) e mostra o log
 #   bash publicar.sh --trocar-senha   senha nova (mostra o SQL, espera você colar e só então troca no Secret Manager)
 #   bash publicar.sh --parar     tira o agendamento (o job e os segredos ficam)
+# Desde dez/2026 o job lê os certificados do Secret Manager a cada rodada (NOTAS_PROJETO), com a lista dos segredos
+# (papel próprio erpListaSegredos: só os nomes e rótulos, nunca o conteúdo) e a leitura só dos notas-cert-* (condição
+# no papel de leitura). Assim o certificado mandado pela tela Empresas (serviço erp-certificados) vale na rodada
+# seguinte, sem publicar de novo. O --certificado continua servindo para subir pelo Cloud Shell.
 # Nunca dar à conta erp-busca-notas papel de deploy; a conta compute do build não pode ler os segredos (o script confere).
 set -euo pipefail
 P=bkm-erp-515119
@@ -49,9 +53,16 @@ for b in json.load(sys.stdin).get('bindings',[]):
   echo "Papéis no projeto que leem qualquer segredo:"; echo "$amplos" | sed 's/^/  /'
   if echo "$amplos" | grep -q "$compute"; then echo "A conta compute tem papel que lê todos os segredos. Tire antes." >&2; exit 1; fi
 }
-certs_montados() {   # /certs/<empresa>/pem=notas-cert-<8 primeiros>:latest, para cada segredo de certificado
-  gcloud secrets list --filter='labels.busca-notas=certificado' --format='value(name,labels.empresa)' | \
-    while read -r s e; do [ -n "$e" ] && printf '/certs/%s/pem=%s:latest,' "$(echo "$e" | tr '_' '-')" "$s"; done
+leitura_certificados() {   # lista dos segredos (sem conteúdo) e leitura só dos notas-cert-*, para a conta do job
+  local num
+  num=$(gcloud projects describe "$P" --format='value(projectNumber)')
+  gcloud iam roles describe erpListaSegredos --project "$P" >/dev/null 2>&1 || \
+    gcloud iam roles create erpListaSegredos --project "$P" --title "ERP: lista os segredos (sem ler)" \
+      --permissions secretmanager.secrets.list --stage GA >/dev/null
+  gcloud projects add-iam-policy-binding "$P" --member "serviceAccount:$SA" --role "projects/$P/roles/erpListaSegredos" \
+    --condition None >/dev/null
+  gcloud projects add-iam-policy-binding "$P" --member "serviceAccount:$SA" --role roles/secretmanager.secretAccessor \
+    --condition "expression=resource.name.startsWith(\"projects/$num/secrets/notas-cert-\"),title=so-certificados-das-empresas" >/dev/null
 }
 
 senha_nova() {   # ref host pasta: gera a senha, escreve a URL em pasta/url e mostra o SQL (o banco recebe só o verificador)
@@ -126,8 +137,8 @@ case "${1:-}" in
   echo "Senha trocada. A rodada seguinte já usa a nova." ;;
 --publicar|--rodar)
   conta; conferir_compute
-  CERTS=$(certs_montados)
-  [ -n "$CERTS" ] || { echo "Nenhum certificado guardado: bash publicar.sh --certificado ~/arquivo.pfx" >&2; exit 1; }
+  [ -n "$(gcloud secrets list --filter='labels.busca-notas=certificado' --format='value(name)')" ] || \
+    { echo "Nenhum certificado guardado: mande pela tela Empresas ou bash publicar.sh --certificado ~/arquivo.pfx" >&2; exit 1; }
   gcloud secrets describe "$S_DB" >/dev/null 2>&1 && gcloud secrets describe "$S_DBCA" >/dev/null 2>&1 || \
     { echo "Falta o banco: bash publicar.sh --banco ~/prod-ca-2021.crt" >&2; exit 1; }
   if [ "$1" = --publicar ]; then
@@ -152,10 +163,13 @@ case "${1:-}" in
     umask 022   # o código clonado precisa ser legível dentro da imagem (lição do teste do ADN, 23/11/2026)
     DIR=$(mktemp -d); git clone --depth 1 --branch "${NOTAS_BRANCH:-develop}" https://github.com/Mbekerman/SIENGE.git "$DIR/SIENGE"
     CA=""; gcloud secrets describe "$S_CA" >/dev/null 2>&1 && CA="/ca/pem=$S_CA:latest,"
+    leitura_certificados
+    # os certificados não são mais montados: o job lê do Secret Manager (--set-secrets troca a lista inteira, então os
+    # /certs/... das publicações antigas saem)
     gcloud run jobs deploy "$NOME" --source "$DIR/SIENGE/servicos/busca-notas" --region "$R" \
       --service-account "$SA" --tasks 1 --max-retries 0 --task-timeout 25m --memory 512Mi --cpu 1 \
-      --set-secrets "${CERTS}${CA}/dbca/pem=$S_DBCA:latest,NOTAS_DB_URL=$S_DB:latest" \
-      --set-env-vars "NOTAS_UF=${NOTAS_UF:-35},NOTAS_DB_CA=/dbca/pem$([ -n "$CA" ] && echo ',NOTAS_CA=/ca/pem')"
+      --set-secrets "${CA}/dbca/pem=$S_DBCA:latest,NOTAS_DB_URL=$S_DB:latest" \
+      --set-env-vars "NOTAS_PROJETO=$P,NOTAS_UF=${NOTAS_UF:-35},NOTAS_DB_CA=/dbca/pem$([ -n "$CA" ] && echo ',NOTAS_CA=/ca/pem')"
   fi
   esperar_janela
   gcloud run jobs execute "$NOME" --region "$R" --wait || true
@@ -179,5 +193,5 @@ case "${1:-}" in
 --parar)
   gcloud scheduler jobs delete "$NOME" --location "$R" --quiet && echo "Agendamento tirado." ;;
 *)
-  sed -n '2,19p' "$0"; exit 1 ;;
+  sed -n '2,23p' "$0"; exit 1 ;;
 esac

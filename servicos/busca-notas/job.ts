@@ -1,9 +1,12 @@
 // Busca das notas recebidas (Moises, 23/11/2026), Cloud Run Job do bkm-erp, rodado de hora em hora pelo Cloud Scheduler.
 // Para cada empresa com certificado: NFS-e no ADN, NF-e na SEFAZ e a ciência das NF-e que chegaram em resumo.
 // Grava só pela caixa de notas (login erp_busca_notas). O log sai só com contagens: sem CNPJ, chave nem XML.
-// Variáveis: NOTAS_DB_URL (segredo: a URL do banco com o login erp_busca_notas); NOTAS_CERTS (pasta, padrão /certs),
-// com uma subpasta por empresa, com o nome do id dela no ERP e o arquivo pem dentro (chave privada e certificado A1
-// em PEM, montados do Secret Manager); NOTAS_UF (código IBGE da UF do autor na SEFAZ, padrão 35); NOTAS_CA (opcional:
+// Variáveis: NOTAS_DB_URL (segredo: a URL do banco com o login erp_busca_notas); NOTAS_PROJETO (id do projeto do Google:
+// os certificados são lidos do Secret Manager a cada rodada, nos segredos com o rótulo busca-notas=certificado, e o
+// rótulo empresa diz de qual empresa é; assim um certificado novo, mandado pela tela Empresas, vale na rodada seguinte,
+// sem republicar; dez/2026) ou, sem ela, NOTAS_CERTS (pasta, padrão /certs, com uma subpasta por empresa, com o nome do
+// id dela no ERP e o arquivo pem dentro, montados do Secret Manager na publicação); os dois em PEM (chave e
+// certificado); NOTAS_UF (código IBGE da UF do autor na SEFAZ, padrão 35); NOTAS_CA (opcional:
 // PEM com as raízes da ICP-Brasil, que a SEFAZ usa e o Node não traz); NOTAS_DB_CA (o certificado raiz do Supabase, para
 // conferir o servidor do banco: sem ele o serviço não sobe).
 import { Agent, request } from 'node:https';
@@ -16,6 +19,30 @@ import { comTentativas, rodadaAdn, rodadaSefaz, rodadaCiencia, type Rede, type R
 
 const ADN = process.env.NOTAS_ADN ?? 'https://adn.nfse.gov.br/contribuintes';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+// Os certificados no Secret Manager (a conta do job só lê os segredos notas-cert-*). Devolve [id da empresa, PEM].
+async function certificadosDoCofre(projeto: string): Promise<[string, string][]> {
+  const r0 = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token',
+    { headers: { 'Metadata-Flavor': 'Google' }, signal: AbortSignal.timeout(5_000) });
+  if (!r0.ok) throw new Error(`metadados: ${r0.status}`);
+  const h = { authorization: `Bearer ${((await r0.json()) as { access_token: string }).access_token}` };
+  const SM = 'https://secretmanager.googleapis.com/v1';
+  const lista = await fetch(`${SM}/projects/${projeto}/secrets?pageSize=250`, { headers: h, signal: AbortSignal.timeout(20_000) });
+  if (!lista.ok) throw new Error(`lista dos certificados: ${lista.status}`);
+  const segredos = (((await lista.json()) as { secrets?: { name: string; labels?: Record<string, string> }[] }).secrets ?? []);
+  const saida: [string, string][] = [];
+  for (const sg of segredos) {
+    const id = (sg.labels?.empresa ?? '').replace(/_/g, '-');
+    // o nome tem de ser o da empresa do rótulo (notas-cert-<8 primeiros do id>): um segredo com outro nome não fala por ela
+    if (sg.labels?.['busca-notas'] !== 'certificado' || !UUID.test(id) || !sg.name.endsWith(`/secrets/notas-cert-${id.slice(0, 8)}`)) continue;
+    if (saida.some(([e]) => e === id)) throw new Error('dois certificados para a mesma empresa: ' + id.slice(0, 8));
+    const v = await fetch(`${SM}/${sg.name}/versions/latest:access`, { headers: h, signal: AbortSignal.timeout(20_000) });
+    if (!v.ok) { saida.push([id, '']); continue; }   // a rodada da empresa acusa o erro e as outras seguem
+    const dados = ((await v.json()) as { payload?: { data?: string } }).payload?.data ?? '';
+    saida.push([id, Buffer.from(dados, 'base64').toString('utf8')]);
+  }
+  return saida;
+}
 
 // Separa o PEM em chave e certificados (só o primeiro certificado assina; os outros são a cadeia).
 export function lerPem(pem: string) {
@@ -49,8 +76,11 @@ async function main() {
   const dir = process.env.NOTAS_CERTS ?? '/certs';
   const uf = process.env.NOTAS_UF ?? '35';
   const extra = process.env.NOTAS_CA && existsSync(process.env.NOTAS_CA) ? [readFileSync(process.env.NOTAS_CA, 'utf8')] : [];
-  const empresas = readdirSync(dir).filter((d) => UUID.test(d) && existsSync(join(dir, d, 'pem')));
-  if (!empresas.length) throw new Error('nenhum certificado em ' + dir);
+  const projeto = process.env.NOTAS_PROJETO;
+  const pems = new Map<string, string>(projeto ? await certificadosDoCofre(projeto)
+    : readdirSync(dir).filter((d) => UUID.test(d) && existsSync(join(dir, d, 'pem'))).map((d) => [d, readFileSync(join(dir, d, 'pem'), 'utf8')]));
+  const empresas = [...pems.keys()].sort();
+  if (!empresas.length) throw new Error('nenhum certificado ' + (projeto ? 'no Secret Manager' : 'em ' + dir));
   const banco = bancoPg(url, readFileSync(dbCa, 'utf8'));
   // S-143: risco aceito pelo Moises (23/11/2026); fica só o aviso no log, para saber se um dia o Supabase fechar o net
   if (await banco.netAberto()) console.warn(JSON.stringify({ aviso: 'S-143: este login alcança o pg_net (risco aceito)' }));
@@ -65,8 +95,11 @@ async function main() {
       if (n > 0) await ritmo.pausa(5_000);
       const log: Record<string, unknown> = { empresa: id.slice(0, 8) };
       try {
-        const { chave, certs } = lerPem(readFileSync(join(dir, id, 'pem'), 'utf8'));
+        const { chave, certs } = lerPem(pems.get(id) ?? '');
         const x = new X509Certificate(certs[0]);
+        // a tela Empresas mostra a validade do certificado em uso de verdade
+        try { await banco.certificadoVisto(id, new Date(x.validTo), createHash('sha256').update(x.raw).digest('hex')); }
+        catch (e) { log.certificadoNaoRegistrado = String((e as Error)?.message ?? e).slice(0, 100); }
         const dias = Math.floor((new Date(x.validTo).getTime() - Date.now()) / 86_400_000);
         log.certificadoVenceEmDias = dias;
         if (dias < 0) throw new Error('certificado vencido');
