@@ -84,6 +84,32 @@ O Moises sugeriu que praça e regional pudessem ser etiquetas (7/nov/2026). 🟡
 
 **E depois?** O empreendimento já pode receber orçamento, compromissos e títulos. Se a viabilidade veio do BKM Terrenos, ela vira a primeira versão do orçamento.
 
+## Tarefa: enviar ou trocar o certificado digital (A1) da empresa
+
+**Para que serve:** com o certificado A1 da empresa, o sistema busca sozinho, de hora em hora, as notas fiscais que ela recebeu (serviços e produtos). Sem ele, as notas dessa empresa não chegam. Vale para uma SPE nova e para a troca quando o certificado vence.
+
+**Quem faz:** ✅ o master, o diretor financeiro (AF) e o diretor administrativo (AD) (Moises, 1/dez/2026). Os outros veem a situação do certificado, mas não enviam.
+
+**Antes de começar:** o arquivo do certificado A1 da empresa (termina em .pfx ou .p12) e a senha dele. A empresa precisa estar cadastrada, ativa e com o CNPJ.
+
+**Passo a passo:**
+
+1. Abra **Cadastros › Empresas** e clique na empresa.
+2. Na seção **Certificado A1**, clique em **Enviar certificado** (ou **Trocar certificado**, se já houver um).
+3. Escolha o arquivo e digite a senha do certificado.
+4. Clique em **Enviar**. Em alguns segundos aparece "Certificado guardado. O master foi avisado." e a seção mostra o titular e a validade.
+
+**O que o sistema confere:** que você pode enviar; que a senha abre o arquivo; que o certificado é da ICP-Brasil, está no prazo e tem o CNPJ desta empresa; que o arquivo tem a chave do próprio certificado. O arquivo e a senha não ficam guardados no sistema: vão só para o cofre do Google, onde a busca das notas os usa. Por isso a senha nunca aparece de novo, nem para quem enviou.
+
+**E depois?** Na próxima rodada da busca (de hora em hora), a linha **Em uso na busca de notas** passa a "Sim". A partir de 30 dias antes do vencimento, a situação mostra "Vence em N dias"; vencido, mostra "Vencido" e a busca dessa empresa para até a troca.
+
+**Se der errado:**
+- "Não consegui abrir o certificado": confira a senha e se o arquivo é o .pfx do A1 (não o .cer).
+- "O certificado não é desta empresa": o CNPJ do certificado é de outra empresa. Confira se escolheu a empresa certa na lista.
+- "Muitas tentativas": depois de 10 tentativas em 10 minutos, espere alguns minutos.
+
+⏳ Ainda não há tela para criar uma empresa nova: hoje a empresa é criada no cadastro pela equipe do sistema, e só então o certificado pode ser enviado.
+
 ## Tarefa: mudar a participação de um sócio
 
 **Passo a passo:**

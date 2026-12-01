@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gzipSync } from 'node:zlib';
-import { rodadaAdn, rodadaSefaz, rodadaCiencia, type Banco, type Leitura, type Rede } from './ciclo.ts';
+import { comTentativas, rodadaAdn, rodadaSefaz, rodadaCiencia, type Banco, type Leitura, type Rede } from './ciclo.ts';
 import { lerPem } from './job.ts';
 
 const EMP = { id: '00000000-0000-0000-0000-000000000001', cnpj: '33333333000133', uf: '35' };
@@ -130,4 +130,18 @@ test('certificado: o pem separa a chave e a cadeia', () => {
   assert.match(chave, /AAAA/);
   assert.equal(certs.length, 2);
   assert.throws(() => lerPem(`-----BEGIN CERTIFICATE-----\nBBBB\n-----END CERTIFICATE-----`));
+});
+
+test('comTentativas: repete só erro de rede, com as esperas dadas', async () => {
+  const esperas: number[] = [];
+  const pausa = async (ms: number) => { esperas.push(ms); };
+  let n = 0;
+  const r = await comTentativas(async () => { if (++n < 3) throw new Error('read ECONNRESET'); return 'ok'; }, [5, 30], pausa);
+  assert.equal(r, 'ok'); assert.equal(n, 3); assert.deepEqual(esperas, [5, 30]);
+  n = 0;
+  await assert.rejects(comTentativas(async () => { n++; throw new Error('read ECONNRESET'); }, [5], pausa), /ECONNRESET/);
+  assert.equal(n, 2);
+  n = 0;
+  await assert.rejects(comTentativas(async () => { n++; throw new Error('JSON inválido'); }, [5, 30], pausa), /JSON/);
+  assert.equal(n, 1);
 });

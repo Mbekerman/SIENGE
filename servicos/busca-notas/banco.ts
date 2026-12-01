@@ -1,10 +1,10 @@
 // O banco do ERP para o serviço da busca, pelo postgres.js, com o login erp_busca_notas (Moises, 23/11/2026: acesso só
-// à caixa). Esse login não tem tabela nem papel: só chama as sete funções da caixa (migration 20261123003000).
+// à caixa). Esse login não tem tabela nem papel: só chama as funções da caixa (migration 20261123003000) e a que registra o certificado visto (20261201000100).
 // JSON vai por sql.json (JSON.stringify::jsonb no postgres.js vira jsonb string).
 import postgres from 'postgres';
 import type { Banco, Leitura, Origem } from './ciclo.ts';
 
-export type BancoPg = Banco & { cnpj(empresa: string): Promise<string | null>; netAberto(): Promise<boolean>; fechar(): Promise<void> };
+export type BancoPg = Banco & { cnpj(empresa: string): Promise<string | null>; certificadoVisto(empresa: string, validoAte: Date, impressao: string): Promise<void>; netAberto(): Promise<boolean>; fechar(): Promise<void> };
 
 // S-143: o pg_net do Supabase não fecha pelo SQL Editor; o Moises aceitou o risco (23/11/2026). O serviço só avisa no log
 // a cada rodada, para se ver quando o Supabase fechar. A mesma consulta está nos testes do banco (erp.sql).
@@ -22,6 +22,9 @@ export function bancoPg(url: string, ca: string): BancoPg {
     async netAberto() {
       const [r] = await sql.unsafe(SQL_NET_ABERTO);
       return Boolean(r?.v);
+    },
+    async certificadoVisto(empresa, validoAte, impressao) {
+      await sql`select erp.registrar_certificado_visto(${empresa}::uuid, ${validoAte.toISOString()}::timestamptz, ${impressao})`;
     },
     async cnpj(empresa) {
       const [r] = await sql`select erp.busca_notas_empresa(${empresa}::uuid) as v`;

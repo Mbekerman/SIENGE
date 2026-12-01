@@ -37,6 +37,18 @@ async function gravar(b: Banco, empresa: string, d: Documento, r: Resumo, erros:
     erros.push(`NSU ${nsu}: ${msg(e)}`);
   }
 }
+// Conexão derrubada pelo servidor (o ADN derrubou as 8 empresas que vinham depois da primeira, 01/12/2026): tenta de
+// novo depois de esperar, só para erro de rede (resposta HTTP, mesmo de erro, não repete).
+const DE_REDE = /ECONNRESET|ETIMEDOUT|EPIPE|ECONNREFUSED|socket hang up|tempo esgotado/;
+export async function comTentativas<T>(f: () => Promise<T>, esperas: number[], pausa: (ms: number) => Promise<void>): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await f(); } catch (e) {
+      if (i >= esperas.length || !DE_REDE.test(msg(e))) throw e;
+      await pausa(esperas[i]);
+    }
+  }
+}
+
 const juntar = (erros: string[]) => (erros.length ? `${erros.length} documento(s) com erro; ${erros.slice(0, 3).join(' | ')}` : null);
 
 // ADN: GET /DFe/{NSU} devolve o lote a partir daquele NSU. Sem documento (ou 404), acabou por agora.

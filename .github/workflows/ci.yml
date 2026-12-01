@@ -89,6 +89,25 @@ jobs:
       - run: npx tsc --noEmit
       - run: node --test --experimental-strip-types notas.test.ts ciclo.test.ts
 
+  certificados:
+    name: Certificados A1 (tipos e regras)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: servicos/certificados
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: servicos/certificados/package-lock.json
+      - run: npm ci
+      - run: npx tsc --noEmit
+      # os testes geram certificados de mentira com o openssl do runner (nunca um A1 de verdade)
+      - run: node --test --experimental-strip-types logica.test.ts
+
   web:
     name: Front (tipos, testes e build)
     runs-on: ubuntu-24.04
