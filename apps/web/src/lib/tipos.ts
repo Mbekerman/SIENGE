@@ -161,7 +161,7 @@ export interface Empresa {
 /* Poder de configuração de quem está logado num tipo (migration 20261130000100): pedir (espera aprovação) e fazer direto. */
 export interface PoderTipo { pedir: boolean; direto: boolean }
 /* api.centros_arvore (migrations 20261128000100 e 20261130000100): os troncos (centros), os galhos (divisões) e o que se pode fazer. */
-/* api.previa_mover (migration 20261201000100): se o galho tem lançamento e quem ganha e perde visão com a mudança. */
+/* api.previa_mover (migration 20261201000200): se o galho tem lançamento e quem ganha e perde visão com a mudança. */
 export interface PreviaMover { em_uso: boolean; ganham: string[]; perdem: string[] }
 
 export interface ArvoreCentros {

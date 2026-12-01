@@ -5,7 +5,7 @@
 // (migrations 20261128000100_api_centros_divisoes e 20261130000100_erp_poderes_config): centro, divisão e ligar centro em
 // núcleo seguem os poderes que o master dá (pedir, fazer direto, aprovar; tela Poderes de configuração); o master faz na
 // hora; as naturezas de cada nível mudam na hora pelo master, administrador, AF, AO e AD. Mover galho (Moises, 01/12/2026;
-// migration 20261201000100_erp_mover_galho): só dentro do mesmo centro, pelo mesmo pedido da divisão, com a prévia de quem
+// migration 20261201000200_erp_mover_galho): só dentro do mesmo centro, pelo mesmo pedido da divisão, com a prévia de quem
 // ganha e perde visão; o galho com lançamento não se move: é recriado no lugar novo e o antigo é desativado.
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';

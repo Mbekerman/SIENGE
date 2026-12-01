@@ -1,5 +1,5 @@
 -- bkm_dev, 01/dez/2026: mover galho (divisão muda de lugar no mesmo centro; com lançamento, recria no lugar novo e
--- desativa o antigo) (migration 20261201000100). Colar inteiro no SQL Editor. Se algo falhar, dá erro e nada fica. O corpo
+-- desativa o antigo) (migration 20261201000200). Colar inteiro no SQL Editor. Se algo falhar, dá erro e nada fica. O corpo
 -- é o da migration (as funções recriadas conferem antes que a versão no banco é a esperada). O script só se dá os papéis
 -- donos das funções (sem herdar, só set) durante a transação e os tira antes do commit.
 begin;
