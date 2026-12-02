@@ -144,6 +144,7 @@ Um gasto de marketing de R$ 300 mil, com as regras acima, passa pelo gestor de m
 - Todos acham o fornecedor PJ no cadastro e na busca, com o selo roxo **Credor PJ**. Nele se lança despesa comum, como um reembolso, que aparece no centro de custo como qualquer outra.
 - A remuneração continua na natureza do PJ, que só o master e os designados veem e lançam.
 - ✅ "A natureza salário não deve nem aparecer, pra não ter esse lançamento por engano" (Moises, 2/dez/2026). 🟡 O sistema tira da lista, quando o fornecedor é PJ, todas as naturezas marcadas como remuneração (o grupo "Pessoal próprio": salários, férias e 13º, encargos, ajuda de custo...) e recusa se alguém tentar por outro caminho (leitura da equipe: o Moises falou de "salário"). 🟡 Só o master põe ou tira a marca de remuneração de uma natureza (escolha da equipe).
+- A caixa de notas recebidas continua escondendo a nota de um CNPJ marcado como PJ: só o master e os designados a veem, mesmo quando é um reembolso. ⏳ Quem lança o reembolso digita a nota ou sobe o arquivo; ainda não foi decidido se a nota de reembolso do PJ deve aparecer na caixa.
 - Mudar o cadastro do PJ, e pôr ou tirar a marca de PJ da pessoa, continua só com o master e os designados. O histórico de alterações do cadastro continua fechado para o administrador do sistema.
 - ⚠️ O que sobra: alguém ainda pode pagar o salário do PJ por uma natureza comum que não é de pessoal (por exemplo, "Agência e criação"). O selo **Credor PJ** na lista e na gaveta do título existe para quem aprova perceber isso.
 
