@@ -123,7 +123,7 @@ Ao subir a nota no **Lançar título**, o sistema procura o número do pedido es
 
 ![Nota que achou o pedido](../imagens/suprimentos/nota-com-pedido.png)
 
-- Só entra o pedido **aprovado**, ativo e do **mesmo fornecedor** da nota. O número de um pedido de outro fornecedor não traz nada (a nota pode ter citado o pedido errado).
+- Só entra o pedido **aprovado**, ativo e do **mesmo fornecedor** da nota. O número de um pedido de outro fornecedor não traz nada (a nota pode ter citado o pedido errado), nem quando o CNPJ da nota não está cadastrado. Só quando a leitura não achou o CNPJ de quem emitiu, o número sugere o pedido, com o aviso "fornecedor não lido", para conferir.
 - Sem o número na nota, os pedidos aprovados do fornecedor que ainda têm saldo aparecem na lista, como os contratos, para a pessoa escolher.
 - O pedido aparece uma vez só: as previsões dele não aparecem separadas, porque escolher o pedido já marca as previsões.
 - Escolher outro processo, ou "Nenhum destes", desliga o pedido da nota. A nota aberta por "Lançar nota deste pedido" continua presa àquele pedido.

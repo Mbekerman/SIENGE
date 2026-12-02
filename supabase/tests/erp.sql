@@ -12003,11 +12003,16 @@ select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar
                     'tomador', :'doc_spe', 'emitente', :'doc_forn', 'pedido', :'n1', 'valor', 400))->'candidatos') c
                    where c->>'tipo' = 'pedido'),
   'pedido na nota: o número do pedido numa nota de outro fornecedor não traz o pedido');
--- emitente sem cadastro: o número basta
-select pg_temp.ok(exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+-- S-156: CNPJ do emitente lido e sem cadastro: nenhum pedido, nem com o número
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
                     'tomador', :'doc_spe', 'emitente', '11222333000181', 'pedido', :'n2', 'valor', 400))->'candidatos') c
-                   where c->>'id' = :'q2'),
-  'pedido na nota: com o emitente sem cadastro, o número do pedido traz o pedido');
+                   where c->>'tipo' = 'pedido'),
+  'pedido na nota: nota de CNPJ sem cadastro com o número de um pedido não traz o pedido (S-156)');
+-- sem o CNPJ do emitente lido: o número sugere, com o motivo
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+                    'tomador', :'doc_spe', 'pedido', :'n2', 'valor', 400))->'candidatos') c
+                   where c->>'id' = :'q2' and c->'motivos' ? 'fornecedor não lido' and c->'motivos' ? 'número do pedido na nota'),
+  'pedido na nota: sem o emitente lido, o número do pedido sugere o pedido, avisando que o fornecedor não foi lido');
 -- encerrado: sai
 select api.encerrar_pedido(:'q2');
 set constraints all immediate; set constraints all deferred;

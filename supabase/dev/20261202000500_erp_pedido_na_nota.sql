@@ -10,7 +10,8 @@ begin;
 -- pedido de compra aprovado como candidato próprio (tipo 'pedido'):
 --   - pelo número escrito na nota: 10 pontos a mais, com o motivo "número do pedido na nota", no alto da lista;
 --   - pelo fornecedor, como os contratos, quando o pedido aprovado tem saldo.
--- O pedido de outro fornecedor nunca entra, nem com o número na nota (a nota pode citar o pedido errado). Pedido em
+-- O pedido de outro fornecedor nunca entra, nem com o número na nota (a nota pode citar o pedido errado); com o CNPJ
+-- do emitente lido e sem cadastro, nenhum pedido entra (S-156); sem CNPJ lido, o número sugere ("fornecedor não lido"). Pedido em
 -- aprovação, recusado, encerrado ou cancelado não entra. O pedido aparece uma vez só: as previsões do pedido (origem
 -- 'pedido') e o pedido como contrato saem da lista, porque escolher o pedido já traz as previsões dele na tela.
 -- O saldo é o do pedido (valor menos o lançado, pela erp.pedido_lancado da parte 4); a data é a da previsão aberta do
@@ -125,7 +126,7 @@ begin
                  + case when c.numero = v_ped then 10 else 0 end,
                to_jsonb(array_remove(array[
                  case when c.numero = v_ped then 'número do pedido na nota' end,
-                 case when c.pessoa_id = v_forn then 'mesmo fornecedor' end,
+                 case when c.pessoa_id = v_forn then 'mesmo fornecedor' when v_emi is null then 'fornecedor não lido' end,
                  case when v_valor > 0 and abs(x.saldo - v_valor) <= v_valor * 0.01 then 'mesmo valor'
                       when v_valor > 0 and abs(x.saldo - v_valor) <= v_valor * 0.10 then 'valor próximo' end,
                  case when v_ref is not null and x.data is not null and abs(x.data - v_ref) <= 15 then 'parcela do pedido próxima' end,
@@ -142,7 +143,9 @@ begin
          where c.tipo = 'pedido' and c.situacao = 'ativo'
            and exists (select 1 from erp.pedido_aprovados pa where pa.compromisso_id = c.id and pa.versao = c.aprovacao_versao)
            and (c.numero = v_ped or (v_forn is not null and c.pessoa_id = v_forn and x.saldo > 0))
-           and (v_forn is null or c.pessoa_id = v_forn)
+           -- o fornecedor do pedido tem de ser o da nota; com o emitente lido e sem cadastro, nenhum pedido entra
+           -- (S-156); só sem emitente lido o número sugere, com o motivo "fornecedor não lido"
+           and (c.pessoa_id = v_forn or (v_emi is null and c.numero = v_ped))
            and (v_emp is null or c.empresa_id = v_emp)
       ) x where x.pontos >= 4
      order by x.pontos desc, x.tipo = 'previsao' desc, x.data nulls last limit 10) c), '[]'::jsonb));
