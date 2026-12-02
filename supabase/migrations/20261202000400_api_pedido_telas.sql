@@ -56,11 +56,38 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- 1. A lista e o detalhe
 -- ---------------------------------------------------------------------------------------------
--- O que já foi lançado de nota no pedido (a mesma conta de api.pedido_para_titulo e da dispensa).
-create function erp.pedido_lancado(p_id uuid) returns numeric language sql stable set search_path = pg_catalog, pg_temp as $$
+-- O que já foi lançado de nota no pedido (a mesma conta de api.pedido_para_titulo e da dispensa): notas lançadas e
+-- títulos sem nota não cancelados. Conta tudo, sem o RLS de quem chama (revisão de segurança S-155, 2/12/2026: pela
+-- RLS, quem não vê uma nota do pedido cancelaria o pedido que tem nota). _total não é da API; pedido_lancado só
+-- responde a quem vê o pedido.
+create function erp._pedido_lancado_total(p_id uuid) returns numeric language sql stable as $$
   select coalesce((select sum(d.valor_bruto) from erp.documentos_fiscais d where d.compromisso_id = p_id and d.situacao = 'lancado'), 0)
        + coalesce((select sum(t.valor) from erp.titulos t
                     where t.compromisso_id = p_id and t.documento_id is null and t.tipo = 'fornecedor' and t.situacao <> 'cancelado'), 0) $$;
+create function erp.pedido_lancado(p_id uuid) returns numeric language sql stable as $$
+  select case when erp.vejo_compromisso(p_id) then erp._pedido_lancado_total(p_id) end $$;
+
+-- O pedido com nota lançada não se cancela, nem por update direto (S-155): cancelado sai da janela de 30 dias contra o
+-- fracionamento. Encerra-se. O resto da guarda é a da parte 1.
+select pg_temp.recriar('erp.tg_pedido_guarda()'::regprocedure, '1fa0c569004e342bb058093482c76e05',
+$def$create or replace function erp.tg_pedido_guarda() returns trigger language plpgsql as $$
+begin
+  if tg_op = 'INSERT' then
+    if new.tipo = 'pedido' and new.valor_total is null then raise exception 'Informe o valor do pedido'; end if;
+    return new;
+  end if;
+  if (old.tipo = 'pedido') <> (new.tipo = 'pedido') then raise exception 'O pedido de compra não muda de tipo'; end if;
+  if new.tipo <> 'pedido' then return new; end if;
+  if new.numero is distinct from old.numero then raise exception 'O número do pedido não muda'; end if;
+  if new.valor_total is null then raise exception 'Informe o valor do pedido'; end if;
+  if old.situacao <> 'ativo' and new.situacao is distinct from old.situacao then
+    raise exception 'O pedido cancelado ou encerrado não volta; lance outro';
+  end if;
+  if new.situacao = 'cancelado' and old.situacao <> 'cancelado' and erp._pedido_lancado_total(new.id) > 0 then
+    raise exception 'O pedido com nota lançada não se cancela: encerre o pedido';
+  end if;
+  return new;
+end $$$def$);
 
 -- O estado do pedido para a tela: cancelado, encerrado, aprovado (na versão atual), recusado (na versão atual) ou
 -- aprovacao. Lê pelo RLS de quem chama.
@@ -291,7 +318,8 @@ set search_path = pg_catalog, pg_temp as $$
 declare v text;
 begin
   perform erp.exigir_editor();
-  update erp.compromissos c set situacao = case when erp.pedido_lancado(c.id) > 0 then 'encerrado' else 'cancelado' end
+  -- a conta sem o RLS (S-155); a guarda do pedido recusa de novo o cancelado com nota
+  update erp.compromissos c set situacao = case when coalesce(erp.pedido_lancado(c.id), 1) > 0 then 'encerrado' else 'cancelado' end
    where c.id = p_id and c.tipo = 'pedido' and c.situacao = 'ativo'
   returning c.situacao into v;
   if v is null then raise exception 'Pedido não encontrado, já encerrado ou sem permissão para alterar'; end if;
@@ -462,6 +490,7 @@ end $$;
 -- ---------------------------------------------------------------------------------------------
 -- 5. Segurança: quem executa
 -- ---------------------------------------------------------------------------------------------
+select pg_temp.fechar('erp._pedido_lancado_total(uuid)', false);
 select pg_temp.fechar('erp.pedido_lancado(uuid)', true);
 select pg_temp.fechar('erp.pedido_estado(erp.compromissos)', true);
 select pg_temp.fechar('api.pedidos()', true);
@@ -473,3 +502,12 @@ select pg_temp.fechar('erp.ateste_pedido(uuid)', true);
 -- o ateste lê a alçada e o pedido sem o RLS de quem atesta (pode não ver o pedido), só para quem vê o título
 alter function erp.ateste_pedido(uuid) security definer set search_path = erp, pg_catalog, pg_temp;
 select pg_temp.dono('erp.ateste_pedido(uuid)', 'erp_conferencia');
+-- a conta do lançado e a guarda do pedido leem as notas e os títulos sem o RLS de quem chama (S-155)
+alter function erp._pedido_lancado_total(uuid) security definer set search_path = erp, pg_catalog, pg_temp;
+select pg_temp.dono('erp._pedido_lancado_total(uuid)', 'erp_conferencia');
+alter function erp.pedido_lancado(uuid) security definer set search_path = erp, pg_catalog, pg_temp;
+select pg_temp.dono('erp.pedido_lancado(uuid)', 'erp_conferencia');
+alter function erp.tg_pedido_guarda() security definer set search_path = erp, pg_catalog, pg_temp;
+select pg_temp.dono('erp.tg_pedido_guarda()', 'erp_conferencia');
+-- a lista de aprovação continua só do authenticated, como antes da recriação
+revoke execute on function api.aprovacoes() from erp_sistema, erp_conferencia, erp_situacao, erp_reclassificacao, erp_acesso, erp_config;

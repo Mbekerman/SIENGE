@@ -1068,7 +1068,7 @@ select pg_temp.ok(not exists (
        'cancelar_reclassificacao','pedir_mudanca_acesso','decidir_mudanca_acesso','cancelar_mudanca_acesso','passar_master',
        'pedir_sucessao_master','decidir_sucessao_master','vetar_sucessao_master','efetivar_sucessao_master',
        'pedir_mudanca_config','decidir_mudanca_config','cancelar_mudanca_config','marcar_notificacoes_lidas',
-       'designar_pj','retirar_pj','vejo_pj','vejo_auditoria','previsao_aprovada_vista','contrato_aprovado_visto','contrato_confere','compromisso_vinculos','pix_conferido','boleto_conferido','completar_recebedor','credor_novo','ateste_pedido',
+       'designar_pj','retirar_pj','vejo_pj','vejo_auditoria','previsao_aprovada_vista','contrato_aprovado_visto','contrato_confere','compromisso_vinculos','pix_conferido','boleto_conferido','completar_recebedor','credor_novo','ateste_pedido','pedido_lancado',
        'criar_orcamento_area','salvar_orcamento_area','enviar_orcamento','descartar_orcamento','decidir_orcamento','minha_vaga_orcamento',
        '_vejo_nota_recebida','_vejo_leitura_notas','buscar_nota_recebida','ignorar_nota_recebida','voltar_nota_recebida',
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
@@ -11480,20 +11480,20 @@ select pg_temp.ok((select sum(erp._previsao_saldo(id)) = 700 and bool_and(erp.pr
   'pedido: aprovada a versão nova, as previsões passam ao valor novo (o que não mudou fica)');
 select pg_temp.volta();
 
--- cancelar: as abertas saem (a consumida em parte é encerrada); cancelado não volta
+-- encerrar: as abertas saem (a consumida em parte é encerrada); encerrado não volta. Com nota, não se cancela (S-155)
 select pg_temp.como(:'analista');
-update erp.compromissos set situacao = 'cancelado' where id = '6a000000-0000-0000-0000-0000000000a1';
+update erp.compromissos set situacao = 'encerrado' where id = '6a000000-0000-0000-0000-0000000000a1';
 set constraints all immediate; set constraints all deferred;
 select pg_temp.sis();
 select pg_temp.ok((select situacao = 'encerrada' from erp.previsoes where id = :'prev1')
                   and not exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
-  'pedido: cancelado, as previsões abertas saem (a consumida em parte fica encerrada)');
+  'pedido: encerrado, as previsões abertas saem (a consumida em parte fica encerrada)');
 select pg_temp.volta();
 select pg_temp.erro_igual($$update erp.compromissos set situacao = 'ativo' where id = '6a000000-0000-0000-0000-0000000000a1'$$,
-  'O pedido cancelado ou encerrado não volta; lance outro', 'pedido: cancelado não volta');
+  'O pedido cancelado ou encerrado não volta; lance outro', 'pedido: encerrado não volta');
 select pg_temp.erro_igual($$insert into erp.pedido_itens (compromisso_id, descricao, quantidade, preco_unitario)
                             values ('6a000000-0000-0000-0000-0000000000a1', 'x', 1, 1)$$,
-  'O pedido não está ativo', 'pedido: não se mexe no pedido cancelado');
+  'O pedido não está ativo', 'pedido: não se mexe no pedido encerrado');
 select pg_temp.como(null);
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_sincronizar(uuid)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp._pedido_falta(uuid)', 'EXECUTE')
@@ -11918,6 +11918,10 @@ select pg_temp.ok((select estado = 'aprovacao' and aprovado_antes and valor = 65
 select pg_temp.como(:'leitor');
 select pg_temp.falha($$select api.salvar_pedido((select j from ped4))$$, 'telas do pedido: quem só consulta não lança pedido');
 select pg_temp.falha(format($$select api.encerrar_pedido(%L)$$, :'p4'), 'telas do pedido: quem só consulta não encerra pedido');
+-- S-155: o pedido com nota não se cancela, nem por update direto (sairia da janela contra o fracionamento)
+select pg_temp.como(:'analista');
+select pg_temp.erro_igual(format($$update erp.compromissos set situacao = 'cancelado' where id = %L$$, :'p4'),
+  'O pedido com nota lançada não se cancela: encerre o pedido', 'telas do pedido: o pedido com nota não se cancela por update direto');
 -- encerrar: com nota, encerrado; sem nota, cancelado
 select pg_temp.como(:'analista');
 select pg_temp.ok(api.encerrar_pedido(:'p4') = 'encerrado', 'telas do pedido: o pedido com nota é encerrado');
@@ -11937,6 +11941,11 @@ select pg_temp.ok(has_function_privilege('authenticated', 'api.salvar_pedido(jso
                   and (select prosecdef and pg_get_userbyid(proowner) = 'erp_conferencia' from pg_proc where oid = 'erp.ateste_pedido(uuid)'::regprocedure)
                   and not (select prosecdef from pg_proc where oid = 'api.salvar_pedido(jsonb)'::regprocedure),
   'telas do pedido: as funções da tela rodam com o login de quem chama; só o ateste lê por baixo do RLS');
+select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_lancado_total(uuid)', 'EXECUTE')
+                  and (select bool_and(prosecdef and pg_get_userbyid(proowner) = 'erp_conferencia') from pg_proc
+                        where oid in ('erp._pedido_lancado_total(uuid)'::regprocedure, 'erp.pedido_lancado(uuid)'::regprocedure, 'erp.tg_pedido_guarda()'::regprocedure))
+                  and not has_function_privilege('erp_situacao', 'api.aprovacoes()', 'EXECUTE'),
+  'telas do pedido: a conta do lançado e a guarda do pedido leem sem o RLS, e a conta inteira não é da API');
 rollback;
 
 \echo '# fim'
