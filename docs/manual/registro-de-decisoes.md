@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 2/dez/2026 | Pedido de compra, alçadas: regras por divisão (qualquer nível) e natureza, aprovadores pelo nome, marca de título dispensado por faixa, regra gravada no pedido, a mais exigente vence, janela de 30 dias por fornecedor contra o fracionamento | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra: o aprovado vira previsão no fluxo de caixa e PRV no Sienge; aumentar o valor, trocar o fornecedor ou o rateio volta à aprovação; diminuir ou mudar datas, não | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 1/dez/2026 | Nova empresa pela tela: master, AF e AD criam na hora; o master é avisado | [Empresas e empreendimentos](cadastros/empresas-e-empreendimentos.md) |
 | 1/dez/2026 | Mover galho de divisão só dentro do mesmo centro; valem o acesso e a alçada do lugar novo, por pedido com prévia de quem ganha e perde visão; galho com lançamento não se move: desativa o antigo e cria um novo no destino (PR #157) | [Classificação](financeiro/classificacao.md#tarefa-montar-centros-e-divisões) |
