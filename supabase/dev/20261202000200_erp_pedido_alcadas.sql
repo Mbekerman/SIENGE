@@ -157,12 +157,19 @@ end $$;
 -- entra no pedido de mudança da configuração (sempre com aprovação: o modo "livre até" fica só nas faixas de pagamento)
 -- gravada pelo sistema (a sessão da migration); o gatilho da tabela chama erp.sou_master, que no bkm_dev o postgres
 -- não executa: o dono a libera só para esta gravação
+create temp table _sou_master_dado (dado boolean) on commit drop;
+insert into _sou_master_dado select not has_function_privilege(session_user, 'erp.sou_master()', 'EXECUTE');
+grant select on _sou_master_dado to erp_conferencia;
 set local role erp_conferencia;
-do $$ begin execute format('grant execute on function erp.sou_master() to %I', session_user); end $$;
+do $$ begin
+  if (select dado from _sou_master_dado) then execute format('grant execute on function erp.sou_master() to %I', session_user); end if;
+end $$;
 reset role;
 insert into erp.regras_mudanca_config (tabela, rotulo) values ('alcadas_pedido', 'Alçada do pedido de compra');
 set local role erp_conferencia;
-do $$ begin execute format('revoke execute on function erp.sou_master() from %I', session_user); end $$;
+do $$ begin
+  if (select dado from _sou_master_dado) then execute format('revoke execute on function erp.sou_master() from %I', session_user); end if;
+end $$;
 reset role;
 select pg_temp.recriar('erp._chave_config(text)'::regprocedure, '0356748b8e83096fd5824bffc910937b',
 $def$create or replace function erp._chave_config(p_tabela text) returns text[] language sql immutable as $$
@@ -328,12 +335,13 @@ begin
   achou := false;
 end $$;
 
--- O que o mesmo fornecedor tem em pedidos ativos no escopo, lançados nos últimos 30 dias (com este pedido).
+-- O que o mesmo fornecedor tem em pedidos ativos ou já encerrados no escopo, lançados nos últimos 30 dias (com este
+-- pedido; encerrar o primeiro não tira ele da soma do segundo).
 create function erp._pedido_janela(c erp.compromissos, p_centro uuid, p_div uuid, out soma numeric, out pedidos uuid[])
 language sql stable as $$
   select coalesce(round(sum(c2.valor_total * r2.percentual / 100), 2), 0), coalesce(array_agg(distinct c2.id), array[c.id])
     from erp.compromissos c2 join erp.compromisso_rateios r2 on r2.compromisso_id = c2.id
-   where c2.tipo = 'pedido' and c2.situacao = 'ativo' and c2.valor_total is not null
+   where c2.tipo = 'pedido' and c2.situacao in ('ativo','encerrado') and c2.valor_total is not null
      and (c2.id = c.id or (c.pessoa_id is not null and c2.pessoa_id = c.pessoa_id and c2.criado_em >= now() - interval '30 days'))
      and (p_centro is null or r2.centro_custo_id = p_centro)
      and (p_div is null or p_div in (select a.id from erp._divisoes_acima(coalesce(r2.subdivisao_id, r2.divisao_id)) a)) $$;
@@ -346,6 +354,9 @@ begin
   select * into c from erp.compromissos where id = p_id;
   if c.id is null or c.tipo <> 'pedido' or c.situacao <> 'ativo' or erp._pedido_falta(c.id) is not null then return; end if;
   if exists (select 1 from erp.pedido_alcadas a where a.compromisso_id = c.id and a.versao = c.aprovacao_versao) then return; end if;
+  -- S-152: dois pedidos do mesmo fornecedor gravados ao mesmo tempo se enxergam na janela de 30 dias (o segundo espera o
+  -- primeiro terminar e a consulta seguinte já o vê)
+  if c.pessoa_id is not null then perform pg_advisory_xact_lock(hashtext('erp.pedido_janela'), hashtext(c.pessoa_id::text)); end if;
 
   create temp table if not exists _pa (centro uuid, divisao uuid, natureza uuid, origem text, valor numeric) on commit drop;
   truncate _pa;
@@ -652,6 +663,8 @@ select pg_temp.fechar('erp._pedido_fixar_alcadas(uuid)', false);
 select pg_temp.fechar('erp._pedido_fase(erp.pedido_alcadas)', false);
 select pg_temp.fechar('erp._pedido_versao_aprovada(uuid)', false);
 select pg_temp.fechar('erp._decidir_pedido(uuid,boolean,text)', false);
+-- a decisão só pelo decidir_compromisso (do erp_situacao)
+revoke execute on function erp._decidir_pedido(uuid, boolean, text) from erp_sistema, erp_conferencia, erp_reclassificacao, erp_acesso, erp_config;
 -- as que gravam a foto, os votos e a aprovação concluída: definer do erp_situacao (chamadas pelo decidir_compromisso e
 -- pelo gatilho do fim da transação, que já são do erp_situacao)
 alter function erp._pedido_fixar_alcadas(uuid) security definer set search_path = erp, pg_catalog, pg_temp;

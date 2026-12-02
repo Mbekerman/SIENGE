@@ -11605,6 +11605,14 @@ select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0
   'Você não tem vaga a aprovar neste pedido agora', 'alçada do pedido: uma vaga por pessoa na alçada');
 select pg_temp.como(:'gestor');
 select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d2', true) = 'aprovado', 'alçada do pedido: o gestor completa');
+-- o pedido encerrado continua na soma dos 30 dias
+select pg_temp.como(:'analista');
+update erp.compromissos set situacao = 'encerrado' where id = '6b000000-0000-0000-0000-0000000000d1';
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d6', 100, '05.01.04', '10000000-0000-0000-0000-000000000008', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select valor_faixa = 2600 and cardinality(pedidos) = 3 from erp.pedido_alcadas
+                    where compromisso_id = '6b000000-0000-0000-0000-0000000000d6'),
+  'alçada do pedido: o pedido encerrado do fornecedor continua na soma dos 30 dias');
 
 -- recusa: exige justificativa e vale para a versão inteira
 select pg_temp.como(:'analista');
@@ -11670,6 +11678,7 @@ select pg_temp.volta();
 select pg_temp.como(null);
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._decidir_pedido(uuid,boolean,text)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp._pedido_fixar_alcadas(uuid)', 'EXECUTE')
+                  and not has_function_privilege('erp_config', 'erp._decidir_pedido(uuid,boolean,text)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp._pedido_regra(uuid,uuid,uuid)', 'EXECUTE')
                   and not has_table_privilege('authenticated', 'erp.pedido_votos', 'INSERT,UPDATE,DELETE')
                   and not has_table_privilege('authenticated', 'erp.pedido_alcadas', 'INSERT,UPDATE,DELETE'),
