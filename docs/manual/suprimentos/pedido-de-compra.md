@@ -2,7 +2,7 @@
 
 [← Sumário](../README.md)
 
-> ⏳ As telas ainda não existem. Esta página descreve as regras que o banco já segue (parte 1 de 5, 2/dez/2026).
+> 🟡 Banco no PR #159, ainda não juntado; telas na parte 4. Esta página descreve as regras que o banco vai seguir (parte 1 de 5, 2/dez/2026).
 
 ## Para que serve
 
@@ -23,7 +23,7 @@ Ele roda só no ERP BKM: o pedido não vai para o Sienge.
 
 ✅ Decidido (Moises, 2/dez/2026): o pedido aprovado vira previsão no fluxo de caixa e PRV no Sienge.
 
-Por enquanto o pedido passa pela mesma aprovação do cadastro de contrato: o **gestor de cada centro** do rateio e a **AF ou a AD**. Quem lançou ou alterou o pedido não aprova; o master aprova tudo de uma vez. As regras por divisão e natureza, com aprovadores escolhidos pelo nome, chegam na parte 2.
+🟡 Provisório (escolha da equipe para a parte 1, até a parte 2): por enquanto o pedido passa pela mesma aprovação do cadastro de contrato: o **gestor de cada centro** do rateio e a **AF ou a AD**. Quem lançou ou alterou o pedido não aprova; o master aprova tudo de uma vez. As regras por divisão e natureza, com aprovadores escolhidos pelo nome, chegam na parte 2.
 
 Só se aprova o pedido completo: itens e parcelas somando o valor e o rateio em 100%.
 
@@ -45,13 +45,21 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - Contam no acumulado do mês da alçada, como toda previsão aberta.
 - Vão ao Sienge como PRV.
 - Quando o pedido muda, o sistema refaz só as previsões que mudaram. A que mudou sai do Sienge pela lista de PRV a apagar.
+- A nota ligada ao pedido consome as previsões a partir das parcelas mais antigas.
 - O que as notas do pedido já consumiram não se mexe.
 - A previsão do pedido não se cancela à mão, nem passa pelo "saldo ou saving": quem manda é o pedido. Para tirar uma previsão, diminua, mude ou encerre o pedido.
-- Pedido cancelado ou encerrado: as previsões abertas saem. Pedido cancelado ou encerrado não volta; lance outro.
+- Pedido cancelado ou encerrado: a previsão já consumida em parte fica encerrada e o resto é cancelado. Pedido cancelado ou encerrado não volta; lance outro.
 
 ## O que vem depois
 
 1. Regras de aprovação por divisão do centro e natureza, com aprovadores pelo nome e a faixa em que o título fica dispensado de aprovação.
-2. Título do pedido: puxa tudo do pedido e desconta do saldo. A dispensa exige que outra pessoa confirme o recebimento.
+2. Título do pedido: puxa tudo do pedido e desconta do saldo.
 3. Telas.
 4. A nota da caixa casada sozinha com o pedido pelo número.
+
+Já decidido para essas partes (Moises, 2/dez/2026):
+
+- ✅ Na dispensa, o recebimento é confirmado por outra pessoa, não por quem lançou.
+- ✅ Se duas regras se chocam, vale a mais exigente.
+- ✅ O pedido conta no acumulado do mês pelas parcelas; o título só conta o que passar do pedido. Há também uma janela de 30 dias por fornecedor e divisão, contra o fracionamento de compras.
+- 🟡 Proposta: nota acima do valor do pedido tem tolerância zero, ajustável depois.
