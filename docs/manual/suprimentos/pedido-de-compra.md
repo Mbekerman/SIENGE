@@ -106,7 +106,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 Clicar no pedido abre a ficha: valor, lançado em notas, saldo, como paga, itens, parcelas, onde entra, quem aprova (com o voto de cada vaga e se a alçada dispensa as notas) e as notas já lançadas. Os botões:
 
 - **Lançar nota deste pedido** abre o Lançar título já com a empresa, o fornecedor, o rateio, a forma de pagamento do pedido e as previsões dele marcadas. No alto, a faixa diz o número, o saldo e se a nota fica dispensada.
-- **Alterar** reabre a janela (quem lançou, ou quem lança na área). Ver "O que muda depois de aprovado".
+- **Alterar** reabre a janela. 🟡 Altera o master ou quem lança em todas as linhas do rateio do pedido, a mesma regra das contas recorrentes (escolha da equipe). Ver "O que muda depois de aprovado".
 - **Encerrar** (com nota lançada) ou **Cancelar pedido** (sem nota): pede confirmação, tira as previsões em aberto do fluxo de caixa e não se desfaz.
 
 ![Nota do pedido](../imagens/suprimentos/nota-do-pedido.png)
