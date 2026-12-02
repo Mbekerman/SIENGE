@@ -61,28 +61,29 @@ O Moises sugeriu que praça e regional pudessem ser etiquetas (7/nov/2026). 🟡
 
 ## Tarefa: cadastrar uma nova SPE e seu empreendimento
 
-> ⏳ As telas ainda não existem. O roteiro abaixo segue as regras decididas.
+> A parte da empresa já tem tela (1/dez/2026). Sócios, empreendimento, núcleo econômico e a ligação com a empresa do Sienge ⏳ ainda não têm: hoje o TI faz esses passos no banco.
 
 **Para que serve:** criar a empresa e o produto de um novo negócio, normalmente quando um terreno é comprado no BKM Terrenos.
 
-**Quem faz:** administrador do cadastro. ⏳ O papel exato será definido na sessão de aprovações.
+**Quem faz:** ✅ o master, o diretor financeiro (AF) e o diretor administrativo (AD), na hora, sem pedido de aprovação (Moises, 1/dez/2026). O master é avisado de cada empresa criada. Os outros não veem o botão.
 
-**Antes de começar:** o CNPJ da SPE; os sócios e os percentuais; no Sienge, a empresa e a obra já criadas (a API do Sienge não cria empresa nem obra).
+**Antes de começar:** o CNPJ da SPE, a razão social e, se tiver, o nome fantasia; o arquivo do certificado A1 e a senha (para o passo seguinte); no Sienge, a empresa e a obra já criadas (a API do Sienge não cria empresa nem obra).
 
 **Passo a passo:**
 
 1. Abra **Cadastros › Empresas** e clique em **Nova empresa**.
-2. Informe CNPJ, razão social e o tipo **SPE**.
-3. Em **Sócios**, inclua cada sócio (empresa do grupo ou pessoa de fora) com o percentual e a data de início. O total precisa dar 100%.
-4. Salve. Abra **Cadastros › Empreendimentos** e clique em **Novo empreendimento**.
-5. Escolha a SPE que acabou de criar, dê o nome, escolha a praça e, se veio do BKM Terrenos, ligue o terreno de origem.
-6. Preencha os atributos (cidade, linha de produto, faixa MCMV...).
-7. Ligue a empresa e a obra correspondentes do Sienge (uma vez só).
-8. Salve. O núcleo econômico do empreendimento é criado junto, com os centros de custo que valem para ele já ligados.
+2. Informe o CNPJ, a razão social, o nome fantasia (opcional), o tipo (vem marcado **SPE**) e o apelido (opcional; é o nome curto que aparece nas listas, como "SPE 09"; vazio, vale a razão social).
+3. Clique em **Criar empresa**. A gaveta da empresa abre: envie o certificado A1 (tarefa abaixo).
+4. ⏳ Em **Sócios**, inclua cada sócio (empresa do grupo ou pessoa de fora) com o percentual e a data de início. O total precisa dar 100%.
+5. ⏳ Abra **Cadastros › Empreendimentos** e clique em **Novo empreendimento**: escolha a SPE, dê o nome, escolha a praça e, se veio do BKM Terrenos, ligue o terreno de origem; preencha os atributos (cidade, linha de produto, faixa MCMV...).
+6. ⏳ Ligue a empresa e a obra correspondentes do Sienge (uma vez só).
+7. ⏳ Salve. O núcleo econômico do empreendimento é criado junto, com os centros de custo que valem para ele já ligados.
 
-**O que o sistema confere:** CNPJ válido e não repetido; soma dos sócios igual a 100%; uma SPE com um empreendimento só.
+**O que o sistema confere:** CNPJ válido (dígitos conferidos) e que não seja de outra empresa do grupo; razão social com pelo menos 3 letras; apelido não repetido. Se o CNPJ já está cadastrado como fornecedor, o cadastro dele é aproveitado e passa a ter a razão social digitada. Alguns CNPJs não podem virar empresa do grupo e são recusados com o aviso "Este CNPJ não pode ser usado para uma empresa do grupo. Fale com o master."; o master é avisado de cada tentativa. Um caso comum: o CNPJ já veio do Sienge como credor e o master ainda não o classificou; depois que ele classificar, a criação passa. ⏳ Soma dos sócios igual a 100% e uma SPE com um empreendimento só, quando essas telas existirem.
 
-**E depois?** O empreendimento já pode receber orçamento, compromissos e títulos. Se a viabilidade veio do BKM Terrenos, ela vira a primeira versão do orçamento.
+**E depois?** Com o certificado, a busca de notas começa na rodada seguinte. O empreendimento, quando cadastrado, já pode receber orçamento, compromissos e títulos.
+
+![Nova empresa](../imagens/cadastros/nova-empresa.png)
 
 ## Tarefa: enviar ou trocar o certificado digital (A1) da empresa
 
