@@ -52,6 +52,7 @@ Hoje a BKM usa o Sienge para tudo. O ERP BKM é um conjunto de sistemas próprio
 
 **Suprimentos**
 - [Contratos e medições](suprimentos/contratos-e-medicoes.md)
+- [Pedido de compra](suprimentos/pedido-de-compra.md)
 - Pedidos de compra ⏳ *(ainda não discutido)*
 
 **Engenharia**

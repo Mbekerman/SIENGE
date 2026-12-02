@@ -907,8 +907,8 @@ select pg_temp.ok(erp.decidir_reclassificacao(:'r5', true) = 'aprovada', 'com o 
 
 -- esvaziar e apagar uma natureza pela reclassificação
 select pg_temp.como(:'analista');
-insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, descricao, inicio)
-values ('60000000-0000-0000-0000-000000000003', :'incorp', 'pedido', '10000000-0000-0000-0000-000000000007', 'Folders', '2026-04-01');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, descricao, inicio, valor_total)
+values ('60000000-0000-0000-0000-000000000003', :'incorp', 'pedido', '10000000-0000-0000-0000-000000000007', 'Folders', '2026-04-01', 100);
 insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
 values ('60000000-0000-0000-0000-000000000003', :'ne_corp', :'cc_mkt', pg_temp.nat('05.01.05'), 100);
 select erp.pedir_reclassificacao(pg_temp.nat('05.01.05'), pg_temp.nat('05.01.04'), 'Juntar com agência', '{}', true) as r6 \gset
@@ -11298,6 +11298,200 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'api' and p.proname in ('posso_criar_empresa','criar_empresa')
                                  and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
   'nova empresa: as funções da tela são invoker e anon não as executa');
+rollback;
+
+-- ---------------------------------------------------------------------
+\echo '# pedido de compra, parte 1: número, itens, parcelas, aprovação e previsões (Moises, 2/12/2026)'
+begin;
+select pg_temp.sis();
+insert into erp.centro_aprovadores values (:'cc_mkt', :'gestor') on conflict do nothing;
+insert into erp.listas_financeiro (lista, user_id) values ('AF', :'contador') on conflict do nothing;
+select pg_temp.volta();
+
+select pg_temp.como(:'analista');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, numero, descricao, inicio, valor_total)
+values ('6a000000-0000-0000-0000-0000000000a1', :'spe', 'pedido', '10000000-0000-0000-0000-000000000007', 'QUALQUER', 'Brindes da feira',
+        '2026-09-01', 1000);
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6a000000-0000-0000-0000-0000000000a1', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+insert into erp.pedido_itens (compromisso_id, ordem, descricao, unidade, quantidade, preco_unitario) values
+  ('6a000000-0000-0000-0000-0000000000a1', 1, 'Caneta', 'un', 10, 50),
+  ('6a000000-0000-0000-0000-0000000000a1', 2, 'Banner', 'un', 1, 500);
+insert into erp.pedido_parcelas (compromisso_id, numero, data_prevista, valor) values
+  ('6a000000-0000-0000-0000-0000000000a1', 1, '2026-09-10', 600),
+  ('6a000000-0000-0000-0000-0000000000a1', 2, '2026-10-10', 400);
+select numero as ped_num from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a1' \gset
+select pg_temp.ok(:'ped_num' ~ '^[0-9]+$', 'pedido: o número é posto pelo banco (o digitado não vale)');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, descricao, inicio, valor_total)
+values ('6a000000-0000-0000-0000-0000000000a2', :'spe', 'pedido', '10000000-0000-0000-0000-000000000007', 'Sem parcelas', '2026-09-01', 100);
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6a000000-0000-0000-0000-0000000000a2', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+select pg_temp.ok((select numero::int > :ped_num from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a2'),
+  'pedido: o número seguinte é maior');
+select pg_temp.erro_igual($$update erp.compromissos set numero = '1' where id = '6a000000-0000-0000-0000-0000000000a2'$$,
+  'O número do pedido não muda', 'pedido: o número não muda');
+select pg_temp.erro_igual($$update erp.compromissos set tipo = 'contrato' where id = '6a000000-0000-0000-0000-0000000000a2'$$,
+  'O pedido de compra não muda de tipo', 'pedido: o tipo não muda');
+select pg_temp.erro_igual($$insert into erp.compromissos (empresa_id, tipo, pessoa_id, descricao, inicio)
+                            values ('20000000-0000-0000-0000-000000000002', 'pedido', '10000000-0000-0000-0000-000000000007', 'Sem valor', '2026-09-01')$$,
+  'Informe o valor do pedido', 'pedido: o valor é obrigatório');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, descricao, inicio, valor_total)
+values ('6a000000-0000-0000-0000-0000000000c1', :'spe', 'contrato', '10000000-0000-0000-0000-000000000007', 'Contrato', '2026-09-01', 100);
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6a000000-0000-0000-0000-0000000000c1', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+select pg_temp.erro_igual($$insert into erp.pedido_itens (compromisso_id, descricao, quantidade, preco_unitario)
+                            values ('6a000000-0000-0000-0000-0000000000c1', 'x', 1, 1)$$,
+  'Itens e parcelas são só do pedido de compra', 'pedido: item só em pedido');
+-- os itens e as parcelas somam o valor do pedido (no fim da transação)
+savepoint sp_soma;
+insert into erp.pedido_itens (compromisso_id, ordem, descricao, quantidade, preco_unitario)
+values ('6a000000-0000-0000-0000-0000000000a1', 3, 'Extra', 1, 100);
+select pg_temp.erro_igual('set constraints all immediate',
+  format('O pedido %s: os itens somam R$ 1.100,00 e o pedido vale R$ 1.000,00', :'ped_num'), 'pedido: os itens somam o valor do pedido');
+rollback to savepoint sp_soma;
+savepoint sp_soma;
+update erp.pedido_parcelas set valor = 500 where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;
+select pg_temp.erro_igual('set constraints all immediate',
+  format('O pedido %s: as parcelas somam R$ 1.100,00 e o pedido vale R$ 1.000,00', :'ped_num'), 'pedido: as parcelas somam o valor do pedido');
+rollback to savepoint sp_soma;
+set constraints all immediate;
+set constraints all deferred;
+
+-- aprovação: o rito do cadastro (gestor do centro + AF ou AD), só com o pedido completo
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true)$$,
+  'Quem lançou ou alterou o contrato não aprova', 'pedido: quem lançou não aprova');
+select pg_temp.como(:'gestor');
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a2', true)$$,
+  'O pedido ainda não pode ser aprovado: O pedido não tem itens', 'pedido: incompleto não se aprova');
+select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'pendente', 'pedido: o gestor do centro aprova a vaga dele');
+select pg_temp.sis();
+select pg_temp.ok(not exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1'),
+  'pedido: antes da aprovação completa não há previsão');
+select pg_temp.volta();
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'aprovado', 'pedido: a AF completa a aprovação');
+select pg_temp.sis();
+select (select aprovacao_versao from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a1') as pv1 \gset
+select pg_temp.ok((select count(*) = 2 and sum(valor) = 1000 and bool_and(origem = 'pedido' and erp.previsao_aprovada(id) and compromisso_versao = :pv1
+                                                           and pessoa_id = '10000000-0000-0000-0000-000000000007')
+                          and array_agg(competencia order by data_prevista) = array['2026-09-01','2026-10-01']::date[]
+                     from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta')
+                  and not exists (select 1 from erp.previsao_alcadas a join erp.previsoes p on p.id = a.previsao_id
+                                   where p.compromisso_id = '6a000000-0000-0000-0000-0000000000a1')
+                  and exists (select 1 from erp.pedido_aprovados where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and versao = :pv1),
+  'pedido: aprovado, nasce uma previsão aprovada por parcela, no mês de cada uma, sem alçada própria');
+select id as prev1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and data_prevista = '2026-09-10' \gset
+select id as prev2 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and data_prevista = '2026-10-10' \gset
+select erp.sienge_enfileirar();
+select pg_temp.ok((select count(*) = 2 from erp.sienge_previsoes where previsao_id in (:'prev1', :'prev2') and situacao = 'pendente'),
+  'pedido: as previsões vão para a fila dos PRV do Sienge');
+select pg_temp.volta();
+select pg_temp.erro_igual($$insert into erp.pedido_aprovados (compromisso_id, versao) values ('6a000000-0000-0000-0000-0000000000a2', 1)$$,
+  'O pedido só se aprova por erp.decidir_compromisso', 'pedido: a aprovação concluída não se grava direto');
+
+-- a previsão do pedido não se cancela nem se decide à mão
+select pg_temp.como(:'analista');
+select pg_temp.erro_igual(format($$update erp.previsoes set situacao = 'cancelada' where id = %L$$, :'prev1'),
+  'A previsão do pedido segue o pedido: para tirá-la, diminua, mude ou encerre o pedido', 'pedido: a previsão não se cancela à mão');
+select pg_temp.erro_igual(format($$select erp.decidir_previsao(%L, true)$$, :'prev1'),
+  'A previsão do contrato segue a aprovação do contrato', 'pedido: a previsão não se decide sozinha');
+select pg_temp.erro_igual(format($$insert into erp.previsoes (empresa_id, origem, compromisso_id, compromisso_versao, nucleo_economico_id,
+                              centro_custo_id, natureza_id, competencia, data_prevista, valor)
+                            values (%L, 'pedido', '6a000000-0000-0000-0000-0000000000a1', 1, %L, %L, %L, '2026-09-01', '2026-09-10', 1)$$,
+                            :'spe', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04')),
+  'A previsão de origem pedido nasce da rotina (contrato ou saldo), não à mão', 'pedido: previsão de pedido não se lança à mão');
+
+-- mudar só a data da parcela: sem nova aprovação; só a previsão da parcela muda
+update erp.pedido_parcelas set data_prevista = '2026-11-10' where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select aprovacao_versao = :pv1 from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a1')
+                  and (select situacao = 'aberta' from erp.previsoes where id = :'prev1')
+                  and (select situacao = 'cancelada' from erp.previsoes where id = :'prev2')
+                  and exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'
+                                and data_prevista = '2026-11-10' and valor = 400 and erp.previsao_aprovada(id)),
+  'pedido: mudar a data não pede aprovação; a previsão igual fica e a da parcela mudada é refeita');
+select erp.sienge_enfileirar();
+select pg_temp.ok((select situacao = 'descartado' from erp.sienge_previsoes where previsao_id = :'prev2'),
+  'pedido: a previsão refeita antes de ir ao Sienge sai da fila');
+select pg_temp.volta();
+
+-- diminuir o valor: sem nova aprovação
+update erp.compromissos set valor_total = 900 where id = '6a000000-0000-0000-0000-0000000000a1';
+update erp.pedido_itens set preco_unitario = 400 where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and ordem = 2;
+update erp.pedido_parcelas set valor = 300 where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select aprovacao_versao = :pv1 from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a1')
+                  and (select sum(valor) = 900 and bool_and(erp.previsao_aprovada(id)) from erp.previsoes
+                        where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
+  'pedido: diminuir o valor não pede aprovação; as previsões acompanham');
+select pg_temp.volta();
+
+-- a nota do pedido consome a previsão; o consumido não se mexe quando o pedido muda
+select pg_temp.como(:'analista');
+insert into erp.documentos_fiscais (id, empresa_id, emitente_id, compromisso_id, tipo, numero, emissao, competencia, valor_bruto)
+values ('6a000000-0000-0000-0000-0000000000d1', :'spe', '10000000-0000-0000-0000-000000000007', '6a000000-0000-0000-0000-0000000000a1',
+        'nfse', '9901', '2026-09-05', '2026-09-01', 500);
+insert into erp.documento_rateios (documento_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual) values
+  ('6a000000-0000-0000-0000-0000000000d1', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+select erp.lancar_documento('6a000000-0000-0000-0000-0000000000d1', array['2026-09-20']::date[]) as ped_tit \gset
+select pg_temp.sis();
+select pg_temp.ok(erp._previsao_saldo(:'prev1') = 100, 'pedido: a nota do pedido consome a primeira parcela');
+select pg_temp.volta();
+select pg_temp.erro_igual(format($$select erp.encerrar_previsao(%L, 'saving')$$, :'prev1'),
+  'A previsão do pedido segue o pedido: para tirá-la, diminua, mude ou encerre o pedido', 'pedido: saldo ou saving não vale na previsão do pedido');
+update erp.pedido_parcelas set data_prevista = '2026-12-10' where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select situacao = 'aberta' and erp._previsao_saldo(id) = 100 from erp.previsoes where id = :'prev1')
+                  and (select sum(erp._previsao_saldo(id)) = 400 from erp.previsoes
+                        where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
+  'pedido: refeitas as previsões, o consumido fica e o aberto é o pedido menos o consumido');
+select pg_temp.volta();
+
+-- aumentar o valor: versão nova; as previsões da versão aprovada continuam até a nova ser aprovada
+update erp.compromissos set valor_total = 1200 where id = '6a000000-0000-0000-0000-0000000000a1';
+update erp.pedido_itens set preco_unitario = 700 where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and ordem = 2;
+update erp.pedido_parcelas set valor = 600 where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select aprovacao_versao = :pv1 + 1 from erp.compromissos where id = '6a000000-0000-0000-0000-0000000000a1')
+                  and not erp.compromisso_aprovado('6a000000-0000-0000-0000-0000000000a1')
+                  and (select sum(erp._previsao_saldo(id)) = 400 and bool_and(erp.previsao_aprovada(id)) from erp.previsoes
+                        where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
+  'pedido: aumentar o valor volta à aprovação; as previsões aprovadas continuam valendo enquanto isso');
+select pg_temp.volta();
+select pg_temp.como(:'gestor');
+select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'pendente', 'pedido: o gestor aprova a versão nova');
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'aprovado', 'pedido: a AF aprova a versão nova');
+select pg_temp.sis();
+select pg_temp.ok((select sum(erp._previsao_saldo(id)) = 700 and bool_and(erp.previsao_aprovada(id)) from erp.previsoes
+                    where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta')
+                  and (select situacao = 'aberta' from erp.previsoes where id = :'prev1'),
+  'pedido: aprovada a versão nova, as previsões passam ao valor novo (o que não mudou fica)');
+select pg_temp.volta();
+
+-- cancelar: as abertas saem (a consumida em parte é encerrada); cancelado não volta
+select pg_temp.como(:'analista');
+update erp.compromissos set situacao = 'cancelado' where id = '6a000000-0000-0000-0000-0000000000a1';
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select situacao = 'encerrada' from erp.previsoes where id = :'prev1')
+                  and not exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
+  'pedido: cancelado, as previsões abertas saem (a consumida em parte fica encerrada)');
+select pg_temp.volta();
+select pg_temp.erro_igual($$update erp.compromissos set situacao = 'ativo' where id = '6a000000-0000-0000-0000-0000000000a1'$$,
+  'O pedido cancelado ou encerrado não volta; lance outro', 'pedido: cancelado não volta');
+select pg_temp.erro_igual($$insert into erp.pedido_itens (compromisso_id, descricao, quantidade, preco_unitario)
+                            values ('6a000000-0000-0000-0000-0000000000a1', 'x', 1, 1)$$,
+  'O pedido não está ativo', 'pedido: não se mexe no pedido cancelado');
+select pg_temp.como(null);
+select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_sincronizar(uuid)', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp._pedido_falta(uuid)', 'EXECUTE')
+                  and not has_table_privilege('authenticated', 'erp.pedido_aprovados', 'INSERT,UPDATE,DELETE'),
+  'pedido: as funções internas e a aprovação concluída ficam fora da API');
 rollback;
 
 \echo '# fim'
