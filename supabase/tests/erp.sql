@@ -11400,6 +11400,12 @@ select pg_temp.erro_igual(format($$insert into erp.previsoes (empresa_id, origem
                             values (%L, 'pedido', '6a000000-0000-0000-0000-0000000000a1', 1, %L, %L, %L, '2026-09-01', '2026-09-10', 1)$$,
                             :'spe', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04')),
   'A previsão de origem pedido nasce da rotina (contrato ou saldo), não à mão', 'pedido: previsão de pedido não se lança à mão');
+select pg_temp.erro_igual(format($$delete from erp.previsoes where id = %L$$, :'prev1'),
+  'A previsão do pedido segue o pedido: para tirá-la, diminua, mude ou encerre o pedido', 'pedido: a previsão não se apaga à mão');
+-- S-151: a natureza do rateio do pedido aprovado não muda pelo lançador (só pela reclassificação)
+select pg_temp.erro_igual(format($$update erp.compromisso_rateios set natureza_id = %L where compromisso_id = '6a000000-0000-0000-0000-0000000000a1'$$,
+                                 pg_temp.nat('01.01')),
+  'A natureza do contrato ou do pedido muda só pela reclassificação', 'pedido: o lançador não troca a natureza do pedido aprovado');
 
 -- mudar só a data da parcela: sem nova aprovação; só a previsão da parcela muda
 update erp.pedido_parcelas set data_prevista = '2026-11-10' where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and numero = 2;

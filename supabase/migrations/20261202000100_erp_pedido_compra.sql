@@ -335,14 +335,28 @@ security definer set search_path = erp, pg_catalog, pg_temp as $$
 -- banco (erp_situacao, que refaz as previsões do pedido) tira a previsão do pedido de aberta; o saldo × saving recusa.
 create function erp.tg_previsao_do_pedido() returns trigger language plpgsql as $$
 begin
-  if old.origem = 'pedido' and new.situacao in ('cancelada','encerrada') and old.situacao = 'aberta'
-     and not erp.agindo_como('erp_situacao') then
+  if old.origem = 'pedido' and not erp.agindo_como('erp_situacao')
+     and (tg_op = 'DELETE' or (new.situacao in ('cancelada','encerrada') and old.situacao = 'aberta')) then
     raise exception 'A previsão do pedido segue o pedido: para tirá-la, diminua, mude ou encerre o pedido';
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+create trigger t_previsao_do_pedido before update of situacao or delete on erp.previsoes
+  for each row execute function erp.tg_previsao_do_pedido();
+
+-- S-151: a natureza do rateio de contrato, assinatura ou pedido muda só pela reclassificação (como a da
+-- previsão, no tg_previsao_guarda). Sem isso o lançador trocava a natureza do pedido aprovado sem nova
+-- aprovação (o tg_rateio_versao não sobe a versão quando só a natureza muda) e as previsões seguiam aprovadas.
+create function erp.tg_compromisso_rateio_natureza() returns trigger language plpgsql as $$
+begin
+  if new.natureza_id is distinct from old.natureza_id and not erp.agindo_como('erp_reclassificacao') then
+    raise exception 'A natureza do contrato ou do pedido muda só pela reclassificação';
   end if;
   return new;
 end $$;
-create trigger t_previsao_do_pedido before update of situacao on erp.previsoes
-  for each row execute function erp.tg_previsao_do_pedido();
+create trigger t_rateio_natureza before update of natureza_id on erp.compromisso_rateios
+  for each row execute function erp.tg_compromisso_rateio_natureza();
 
 select pg_temp.recriar('erp.encerrar_previsao(uuid, text, date)'::regprocedure, 'f33204814510ca4749f4c11ea5861c34',
 $def$CREATE OR REPLACE FUNCTION erp.encerrar_previsao(p_previsao uuid, p_destino text, p_data date DEFAULT NULL::date)
@@ -509,6 +523,7 @@ select pg_temp.fechar('erp.tg_pedido_guarda()', false);
 select pg_temp.fechar('erp._pedido_falta(uuid)', false);
 select pg_temp.fechar('erp.tg_pedido_aprova_completo()', false);
 select pg_temp.fechar('erp.tg_previsao_do_pedido()', false);
+select pg_temp.fechar('erp.tg_compromisso_rateio_natureza()', false);
 select pg_temp.fechar('erp._pedido_sincronizar(uuid)', false);
 select pg_temp.fechar('erp.tg_pedido_aprovado()', false);
 select pg_temp.fechar('erp.tg_pedido_fim()', false);
