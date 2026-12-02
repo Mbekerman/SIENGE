@@ -10,11 +10,18 @@ export const MODULOS: Modulo[] = [
   {
     k: 'fin', r: 'Financeiro', ic: 'money', subs: [
       { r: 'Para aprovar', to: '/aprovar', rotas: ['/aprovar'] },
-      { r: 'Contas a pagar', to: '/contas-a-pagar', rotas: ['/contas-a-pagar', '/titulos', '/previsoes', '/contratos', '/pedidos'], filhos: [
-        { r: 'Visão geral', to: '/contas-a-pagar' }, { r: 'Títulos', to: '/titulos' }, { r: 'Previsões', to: '/previsoes' }, { r: 'Contas recorrentes', to: '/contratos' }, { r: 'Pedidos de compra', to: '/pedidos' }] },
+      { r: 'Contas a pagar', to: '/contas-a-pagar', rotas: ['/contas-a-pagar', '/titulos', '/previsoes'], filhos: [
+        { r: 'Visão geral', to: '/contas-a-pagar' }, { r: 'Títulos', to: '/titulos' }, { r: 'Previsões', to: '/previsoes' }] },
       { r: 'Recebimento de notas' },
       { r: 'Retenções' },
       { r: 'Plano financeiro' },
+    ],
+  },
+  // Suprimentos (Moises, 2/12/2026): pedidos de compra no subgrupo Compras e as contas recorrentes no Contratos
+  {
+    k: 'sup', r: 'Suprimentos', ic: 'caixa', subs: [
+      { r: 'Compras', to: '/pedidos', rotas: ['/pedidos'], filhos: [{ r: 'Pedidos de compra', to: '/pedidos' }] },
+      { r: 'Contratos', to: '/contratos', rotas: ['/contratos'], filhos: [{ r: 'Contas recorrentes', to: '/contratos' }] },
     ],
   },
   { k: 'cad', r: 'Cadastros', ic: 'lista', subs: [{ r: 'Empresas', to: '/empresas', rotas: ['/empresas'] }, { r: 'Fornecedores' }, { r: 'Centros e divisões', to: '/centros', rotas: ['/centros'] }, { r: 'Naturezas' }] },
