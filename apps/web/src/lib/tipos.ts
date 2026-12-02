@@ -40,6 +40,8 @@ export interface TituloDetalhe extends Omit<Titulo, 'parcelas'> {
   recebedor_divergente?: string[];
   /** dia do cadastro do credor quando ele nunca teve título que foi ao Sienge ou foi pago (erp.credor_novo) */
   credor_novo?: string | null;
+  /** o credor é PJ ('pj') ou ainda sem classificação ('sem_classe'), tratado como PJ (erp.credor_pj) */
+  credor_pj?: 'pj' | 'sem_classe' | null;
 }
 
 export type AprovacaoPrevisao = 'aprovada' | 'esperando' | 'cancelada';
@@ -98,8 +100,8 @@ export interface OpcoesLancamento {
   centros: { id: string; nome: string; divisoes: { id: string; caminho: string }[] }[];
   etiquetas: { id: string; nome: string }[];
 }
-export interface NaturezaLancavel { id: string; codigo: string | null; caminho: string; restrita: boolean }
-export interface FornecedorBusca { id: string; nome: string; nome_fantasia: string | null; documento: string | null; tipo: 'fisica' | 'juridica' }
+export interface NaturezaLancavel { id: string; codigo: string | null; caminho: string; restrita: boolean; remuneracao?: boolean }
+export interface FornecedorBusca { id: string; nome: string; nome_fantasia: string | null; documento: string | null; tipo: 'fisica' | 'juridica'; pj?: 'pj' | 'sem_classe' | null }
 export interface PrevisaoParaNota {
   id: string; data_prevista: string; competencia: string; valor: number; saldo: number; descricao: string | null;
   natureza: string | null; area: string | null; contrato: string | null; compromisso_id: string | null; sienge: string | null; aprovada: boolean | null;

@@ -214,7 +214,7 @@ export function ContaRecorrente({ id, fechar, salvo }: { id?: string; fechar: ()
 
         <section className="lt-sec"><h3>Onde entra</h3>
           {!emp ? <p className="sec peq">Escolha a empresa para ver os núcleos.</p> : <>
-            {linhas.map(l => <LinhaRateio key={l.k} l={l} o={o} emp={emp} varias={linhas.length > 1} valor={consumo ? faixa : tipo === 'assinatura' ? valor : null} tentou={tentou}
+            {linhas.map(l => <LinhaRateio key={l.k} l={l} pj={Boolean(forn?.pj)} o={o} emp={emp} varias={linhas.length > 1} valor={consumo ? faixa : tipo === 'assinatura' ? valor : null} tentou={tentou}
               mudar={m => muda(l.k, m)} tirar={() => setLinhas(ls => ls.filter(x => x.k !== l.k))} />)}
             <div className="lt-lin">
               <button className="btn t sm" onClick={() => setLinhas(ls => [...ls, novaLinha(String(Math.max(0, Math.round((100 - somaPct) * 10000) / 10000)))])}><Ic n="add" s={18} />Ratear</button>

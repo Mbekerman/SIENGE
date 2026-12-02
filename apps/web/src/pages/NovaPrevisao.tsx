@@ -95,7 +95,7 @@ export function NovaPrevisao({ fechar, lancada }: { fechar: () => void; lancada:
         <section className="lt-sec"><h3>Onde entra</h3>
           {/* sempre à vista (Moises, 25/11/2026); sem empresa, os campos ficam vazios até ela ser escolhida. Núcleos, centros,
               divisões e naturezas vêm só os liberados para quem lança (api.lancamento_opcoes e api.naturezas_lancaveis). */}
-          <LinhaRateio l={linha} o={o} emp={emp ?? SEM_EMPRESA} varias={false} valor={valor} tentou={tentou} mudar={m => setLinha(l => ({ ...l, ...m }))} tirar={() => undefined} />
+          <LinhaRateio l={linha} pj={Boolean(forn?.pj)} o={o} emp={emp ?? SEM_EMPRESA} varias={false} valor={valor} tentou={tentou} mudar={m => setLinha(l => ({ ...l, ...m }))} tirar={() => undefined} />
           {!emp ? <span className="sec peq">Escolha a empresa para ver os núcleos em que você lança.</span>
             : !emp.nucleos.length && <span className="nt at">Você não tem núcleo liberado para lançar nesta empresa.</span>}
           {pj && <span className="nt at">Natureza PJ: a previsão fica só com o master e quem ele designou, é aprovada pelo master e não vai ao Sienge como PRV.</span>}
