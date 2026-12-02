@@ -42,10 +42,9 @@ export function Chip({ t, c }: { t: string; c: CorChip }) {
   return <span className="e-chip" style={{ background: CH[c][0], color: CH[c][1] }}>{t}</span>;
 }
 
-/** Abas da página de pedidos (tpl.js › fAbas). */
-export function Abas() {
-  const abas: [string, string][] = [['/contas-a-pagar', 'Visão geral'], ['/titulos', 'Títulos'], ['/previsoes', 'Previsões'], ['/contratos', 'Contas recorrentes'], ['/pedidos', 'Pedidos de compra']];
-  return <nav className="f-abas">{abas.map(([to, r]) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'on' : '')}>{r}</NavLink>)}</nav>;
+/** Abas da página (tpl.js › fAbas): as páginas do submódulo da rota atual (lib/modulos.ts). */
+export function Abas({ abas }: { abas: { r: string; to: string }[] }) {
+  return <nav className="f-abas">{abas.map(({ to, r }) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'on' : '')}>{r}</NavLink>)}</nav>;
 }
 
 /** Cores de cada estado: faixa e ponto (`c`) e o texto sobre branco (`t`, versão escura, contraste AA). Uma cor por estado. */
@@ -62,7 +61,7 @@ export function Cab({ t, children, abas = true }: { t: string; children?: ReactN
   return (
     <>
       {m && s && <nav className="f-trilha" aria-label="Onde estou"><span>{m.r}</span><Ic n="chev" s={16} />{s.to ? <NavLink to={s.to} end><b>{s.r}</b></NavLink> : <b>{s.r}</b>}</nav>}
-      <div className="f-head">{abas ? <><h1 className="sr-only">{t}</h1><Abas /></> : <h1 className="f-tit">{t}</h1>}<span className="esp" />{children}</div>
+      <div className="f-head">{abas && s?.filhos?.length ? <><h1 className="sr-only">{t}</h1><Abas abas={s.filhos} /></> : <h1 className="f-tit">{t}</h1>}<span className="esp" />{children}</div>
     </>
   );
 }
