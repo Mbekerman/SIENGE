@@ -174,7 +174,7 @@ Teste de 8/nov/2026 (título 8422): o título criado pela API aceitou o PIX depo
 - o contador "Encerradas ou canceladas" passa a se chamar "Encerradas".
 
 O #90 também traz a navegação nova (Moises, 18/nov/2026):
-- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos e Previsões. 🟡 Desde 2/dez/2026 (Moises), o módulo **Suprimentos** tem Compras › Pedidos de compra e Contratos › Contas recorrentes; os endereços das páginas não mudaram (PR #164, em revisão). O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
+- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos e Previsões. ✅ Desde 2/dez/2026 (Moises), o módulo **Suprimentos** tem Compras › Pedidos de compra e Contratos › Contas recorrentes; os endereços das páginas não mudaram (PR #164, juntado em 2/dez/2026). O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
 - **Visão geral de Contas a pagar**, a página que abre primeiro. No topo ficam quatro números:
   - quanto há a pagar nos próximos 7 dias;
   - quanto venceu sem pagamento;
