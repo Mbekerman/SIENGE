@@ -74,19 +74,20 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - ✅ O título do pedido puxa do pedido o fornecedor, a empresa, o rateio, a forma de pagamento e as parcelas, e mostra quanto já foi lançado e o saldo (Moises, 2/dez/2026). Um pedido pode ter vários títulos, e cada um desconta do saldo.
 - ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
   - é o mesmo fornecedor do pedido;
-  - toda linha do rateio do título está no rateio do pedido (mesmo núcleo, centro, divisão e natureza; o percentual pode mudar) e nenhuma linha fica sem centro;
+  - toda linha do rateio do título está no rateio do pedido (mesmo núcleo, centro, divisão e natureza) e nenhuma linha fica sem centro;
   - a nota não passa do saldo do pedido;
   - a nota tem o arquivo anexado;
   - a forma de pagamento é a aprovada no pedido;
   - a conferência do boleto e do PIX não acusa nada (ela roda sempre, com ou sem dispensa);
   - o pedido não é do PJ.
+- 🟡 O percentual de cada linha pode mudar de um título para outro, como na conta recorrente: uma entrega parcial pode ir só para parte do rateio (leitura da equipe).
 - 🟡 Também precisa valer (proposta da equipe):
   - a regra de hoje para cada linha do título também dispensa, porque a reclassificação muda a natureza sem refazer a aprovação do pedido;
   - o título não voltou de revisão (o reenvio segue as faixas).
 - ✅ Faltando qualquer condição, o título segue as faixas de aprovação de sempre. Vale a regra mais exigente (Moises, 2/dez/2026).
 - ✅ **Ateste de recebimento**: o título dispensado só fica aprovado quando outra pessoa, que não lançou o título, confirma que recebeu (Moises, 2/dez/2026).
   - 🟡 Quem confirma (escolha da equipe): quem lançou o pedido. Se foi essa pessoa que lançou o título, confirma o gestor do centro.
-  - Recusar o recebimento exige motivo e cancela o título, como qualquer recusa.
+  - Recusar o recebimento exige motivo e cancela o título, como qualquer recusa de título (Moises, 14/nov/2026). Quem atesta também pode pedir revisão em vez de recusar.
   - Sem ninguém que possa confirmar, vai ao master, com o aviso.
 - 🟡 Tolerância da nota acima do pedido: começa em zero (proposta da equipe). É configuração de dinheiro, na regra da alçada: a AF ou a AD pedem a mudança.
 - ✅ O pedido conta no acumulado do mês pelas parcelas, e o título conta só o que passa delas (Moises, 2/dez/2026). Isso já acontece desde a parte 1: as previsões do pedido contam pelo saldo, e a nota do pedido consome essas previsões.
