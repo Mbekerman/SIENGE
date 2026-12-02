@@ -23,13 +23,13 @@ Ele roda só no ERP BKM: o pedido não vai para o Sienge.
 
 ✅ Decidido (Moises, 2/dez/2026): o pedido aprovado vira previsão no fluxo de caixa e PRV no Sienge.
 
-🟡 Parte 2, ainda não juntada: o pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
+O pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
 
 - ✅ A regra vale por **divisão do centro**, em qualquer nível. Também pode valer para o centro inteiro ou para todos os centros. Ela pode valer para todas as naturezas ou só para uma natureza, e nesse caso vale também para as naturezas abaixo dela (Moises, 2/dez/2026).
 - Cada regra tem faixas de valor. Cada faixa diz:
   - quem aprova: um papel (gestor da área, diretor da área, AF, AO, AD) ou uma **pessoa pelo nome**;
   - se a aprovação é em sequência ou em paralelo;
-  - se o **título** que vier do pedido aprovado nela **fica dispensado** de nova aprovação. As condições da dispensa entram na parte 3.
+  - se o **título** que vier do pedido aprovado nela **fica dispensado** de nova aprovação (ver "O título do pedido").
 - 🟡 Qual regra vale (proposta da equipe): para cada linha do rateio, vale a regra mais próxima. O sistema sobe da divisão da linha até o centro e, de lá, às regras gerais. Em cada nível, a regra da natureza vem antes da regra de todas as naturezas.
 - 🟡 Sem nenhuma regra do pedido, valem as faixas de aprovação do título de hoje, sem dispensa (proposta da equipe).
 - ✅ Se o pedido cai em mais de uma regra, cada uma aprova a sua parte, e o pedido só fica aprovado quando todas aprovarem. Assim vence sempre a mais exigente.
@@ -67,16 +67,37 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - A previsão do pedido não se cancela à mão, nem passa pelo "saldo ou saving": quem manda é o pedido. Para tirar uma previsão, diminua, mude ou encerre o pedido.
 - Pedido cancelado ou encerrado: a previsão já consumida em parte fica encerrada e o resto é cancelado. Pedido cancelado ou encerrado não volta; lance outro.
 
+## O título do pedido
+
+🟡 Parte 3, ainda não juntada.
+
+- ✅ O título do pedido puxa do pedido o fornecedor, a empresa, o rateio, a forma de pagamento e as parcelas, e mostra quanto já foi lançado e o saldo (Moises, 2/dez/2026). Um pedido pode ter vários títulos, e cada um desconta do saldo.
+- ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
+  - é o mesmo fornecedor do pedido;
+  - toda linha do rateio do título está no rateio do pedido (mesmo núcleo, centro, divisão e natureza) e nenhuma linha fica sem centro;
+  - a nota não passa do saldo do pedido, em cada linha do rateio;
+  - a nota tem o arquivo anexado;
+  - a forma de pagamento é a aprovada no pedido;
+  - a conferência do boleto e do PIX não acusa nada (ela roda sempre, com ou sem dispensa);
+  - o pedido não é do PJ.
+- 🟡 O percentual de cada linha pode mudar de um título para outro, como na conta recorrente: uma entrega parcial pode ir só para parte do rateio (leitura da equipe).
+- 🟡 Também precisa valer (proposta da equipe):
+  - a regra de hoje para cada linha do título também dispensa, porque a reclassificação muda a natureza sem refazer a aprovação do pedido;
+  - o título não voltou de revisão (o reenvio segue as faixas).
+- ✅ Faltando qualquer condição, o título segue as faixas de aprovação de sempre. Vale a regra mais exigente (Moises, 2/dez/2026).
+- ✅ **Ateste de recebimento**: o título dispensado só fica aprovado quando outra pessoa, que não lançou o título, confirma que recebeu (Moises, 2/dez/2026).
+  - 🟡 Quem confirma (escolha da equipe): quem lançou o pedido. Se foi essa pessoa que lançou o título, confirma o gestor do centro.
+  - Recusar o recebimento exige motivo e cancela o título, como qualquer recusa de título (Moises, 14/nov/2026). Quem atesta também pode pedir revisão em vez de recusar.
+  - Sem ninguém que possa confirmar, vai ao master, com o aviso.
+  - Depois da dispensa, a forma de pagamento do título não muda, a não ser na revisão (e o título revisado segue as faixas).
+- 🟡 Tolerância da nota acima do pedido: começa em zero (proposta da equipe). É configuração de dinheiro, na regra da alçada: a AF ou a AD pedem a mudança.
+- ✅ O pedido conta no acumulado do mês pelas parcelas, e o título conta só o que passa delas (Moises, 2/dez/2026). Isso já acontece desde a parte 1: as previsões do pedido contam pelo saldo, e a nota do pedido consome essas previsões.
+
 ## O que vem depois
 
-1. Regras de aprovação por divisão do centro e natureza, com aprovadores pelo nome e a faixa em que o título fica dispensado de aprovação.
-2. Título do pedido: puxa tudo do pedido e desconta do saldo.
-3. Telas.
-4. A nota da caixa casada sozinha com o pedido pelo número.
+1. Telas.
+2. A nota da caixa casada sozinha com o pedido pelo número.
 
 Já decidido para essas partes (Moises, 2/dez/2026):
 
-- ✅ Na dispensa, o recebimento é confirmado por outra pessoa, não por quem lançou.
 - ✅ Se duas regras se chocam, vale a mais exigente.
-- ✅ O pedido conta no acumulado do mês pelas parcelas; o título só conta o que passar do pedido. Há também uma janela de 30 dias por fornecedor e divisão, contra o fracionamento de compras.
-- 🟡 Proposta: nota acima do valor do pedido tem tolerância zero, ajustável depois.
