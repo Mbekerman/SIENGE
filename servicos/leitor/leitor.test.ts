@@ -203,7 +203,7 @@ test('subir: registra com o login, guarda com o id, lê e identifica, nessa orde
   assert.deepEqual(chamadas, ['registrar_anexo ok', 'gravar 00000000-0000-4000-8000-000000000001', 'gravar_leitura ok', 'identificar_nota ok']);
   assert.equal(r.anexo.nome, 'nota.xml'); assert.equal(r.anexo.tipo_mime, 'application/xml');
   assert.deepEqual(r.identificacao, { recebido: { tomador: '44555666000199', emitente: '11222333000181', tipo: 'nfe', numero: '1234',
-    serie: '1', valor: 1500.5, emissao: '2026-11-03', vencimento: '2026-12-03' } });
+    serie: '1', valor: 1500.5, emissao: '2026-11-03', vencimento: '2026-12-03', pedido: null } });
 });
 
 test('subir: sem login válido não guarda nem chama a IA', async () => {
@@ -552,4 +552,27 @@ test('rotas: ?etapas=1 responde em linhas JSON (prévia, quando há, e o resulta
   const b = await ir('Bearer ruim');
   assert.equal(b.status, 401); assert.deepEqual(JSON.parse(b.corpo), { erro: 'Entre de novo' });
   srv.close();
+});
+
+test('pedido de compra: o número escrito na nota (parte 5 do pedido de compras)', async () => {
+  const { numeroPedido, pedidoDoCampo } = await import('./leitura.ts');
+  assert.equal(numeroPedido('Serviço conforme Pedido BKM nº 0123. Obrigado'), '123');
+  assert.equal(numeroPedido('PEDIDO: Nº 45'), '45');
+  assert.equal(numeroPedido('Ped. de compra: 78'), '78');
+  assert.equal(numeroPedido('Nº do pedido 9'), '9');
+  assert.equal(numeroPedido('Pedágio 12 e pedidos diversos'), undefined);
+  assert.equal(numeroPedido('pedido 12/2026'), undefined);        // data ou número com barra não é o pedido
+  assert.equal(numeroPedido('Sem nada'), undefined);
+  assert.equal(pedidoDoCampo('PC-00042'), '42');
+  assert.equal(pedidoDoCampo('42'), '42');
+  assert.equal(pedidoDoCampo('ABC'), undefined);
+  // NF-e: o xPed do item; sem ele, as informações complementares
+  const comItem = NFE.replace('</ide>', '</ide><det nItem="1"><prod><xProd>CANETA</xProd><xPed>57</xPed></prod></det>');
+  assert.equal(lerXml(comItem)!.pedido, '57');
+  const comInf = NFE.replace('</cobr>', '</cobr><infAdic><infCpl>REF. PEDIDO BKM 88</infCpl></infAdic>');
+  assert.equal(lerXml(comInf)!.pedido, '88');
+  assert.equal(lerXml(NFE)!.pedido, undefined);
+  // vai ao banco na identificação
+  assert.equal(pedidoIdentificar({ origem: 'xml', pedido: '57' }).pedido, '57');
+  assert.equal(pedidoIdentificar({ origem: 'xml' }).pedido, null);
 });

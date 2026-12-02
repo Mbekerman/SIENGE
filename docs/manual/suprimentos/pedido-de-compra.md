@@ -2,7 +2,7 @@
 
 [← Sumário](../README.md)
 
-> 🟡 Banco juntado (partes 1 a 3: PRs #159, #160 e #161). Telas na parte 4, em revisão. Falta a parte 5: a nota casada sozinha com o pedido pelo número (2/dez/2026).
+> 🟡 Partes 1 a 4 juntadas (PRs #159 a #162). A parte 5, a nota que acha o pedido pelo número, está em revisão (2/dez/2026).
 
 ## Para que serve
 
@@ -117,10 +117,22 @@ O pedido em aprovação aparece em **Para aprovar** com o tipo "Pedido de compra
 
 🟡 A tela das **alçadas do pedido** (as regras por divisão e natureza, com as faixas e a dispensa) ainda não existe, como a das alçadas do título. Até lá, a regra é gravada no banco a pedido da AF ou da AD, com o ok do master.
 
+## A nota que acha o pedido sozinha
+
+Ao subir a nota no **Lançar título**, o sistema procura o número do pedido escrito nela: no campo do pedido da NF-e ou, no texto da nota, "Pedido BKM nº 11", "Pedido 11", "Nº do pedido 11" e parecidos. Achando, o pedido aparece em primeiro lugar em "De onde vem esta nota?", com o motivo "número do pedido na nota", e já vem escolhido: a tela se preenche pelo pedido, como em "Lançar nota deste pedido", e a faixa diz o número, o saldo e se a nota fica dispensada.
+
+![Nota que achou o pedido](../imagens/suprimentos/nota-com-pedido.png)
+
+- Só entra o pedido **aprovado**, ativo e do **mesmo fornecedor** da nota. O número de um pedido de outro fornecedor não traz nada (a nota pode ter citado o pedido errado), nem quando o CNPJ da nota não está cadastrado. Só quando a leitura não achou o CNPJ de quem emitiu, o número sugere o pedido, com o aviso "fornecedor não lido", para conferir.
+- Sem o número na nota, os pedidos aprovados do fornecedor que ainda têm saldo aparecem na lista, como os contratos, para a pessoa escolher.
+- O pedido aparece uma vez só: as previsões dele não aparecem separadas, porque escolher o pedido já marca as previsões.
+- Escolher outro processo, ou "Nenhum destes", desliga o pedido da nota. A nota aberta por "Lançar nota deste pedido" continua presa àquele pedido.
+- É só sugestão: quem lança confere, e o banco decide de novo a ligação e a dispensa ao lançar.
+- 🟡 A caixa de notas recebidas (as notas que chegam sozinhas da Receita e da prefeitura) ainda não tem tela; quando tiver, a mesma procura vale para ela.
+
 ## O que vem depois
 
-1. A nota da caixa casada sozinha com o pedido pelo número.
-2. A tela das alçadas do pedido.
+1. A tela das alçadas do pedido.
 
 Já decidido para essas partes (Moises, 2/dez/2026):
 

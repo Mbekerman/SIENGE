@@ -2,7 +2,7 @@
 // Toda chamada ao banco vai com o login da pessoa (o JWT dela), pelo esquema api: o RLS decide o que ela pode.
 import { LIMITE, type Mime, nomeLimpo, pdfCriptografado, senhasCandidatas, sha256, textoUtf8, tipoPelosBytes } from './arquivo.ts';
 import type { Entrada } from './ia.ts';
-import { type Boleto, type Leitura, LINHA_EM_BRANCO, limpar, soDigitos } from './leitura.ts';
+import { type Boleto, type Leitura, LINHA_EM_BRANCO, limpar, numeroPedido, soDigitos } from './leitura.ts';
 import { type Extraido, extrair, temTexto } from './extrair.ts';
 import { lerXml } from './xml.ts';
 
@@ -165,7 +165,10 @@ async function lerPdf(d: Deps, jwt: string, envio: Envio, pdf: Buffer): Promise<
   // a prévia corre junto com a IA, sem atrasá-la
   if (ext) void mandarPrevia(d, jwt, envio, ext);
   const l = await d.ia({ tipo: 'pdf', dados: pdf });
-  return ext ? juntar(l, ext) : l;
+  const r = ext ? juntar(l, ext) : l;
+  // o número do pedido que a IA não viu, pelo texto do PDF
+  if (!r.pedido && texto) { const p = numeroPedido(texto); if (p) return { ...r, pedido: p }; }
+  return r;
 }
 
 // Prévia do boleto (pedido do Moises, 26/11/2026: ler o boleto em cerca de 1 s): enquanto a IA lê, a tela já recebe o
@@ -269,7 +272,7 @@ export function pedidoIdentificar(l: Leitura) {
     ?? l.consumo?.vencimento;
   return { tomador: l.tomador?.documento ?? null, emitente: l.emitente?.documento ?? null,
            tipo: l.tipo && l.tipo !== 'outro' ? l.tipo : null, numero: l.numero ?? null, serie: l.serie ?? null,
-           valor: l.valor ?? null, emissao: l.emissao ?? null, vencimento: venc ?? null };
+           valor: l.valor ?? null, emissao: l.emissao ?? null, vencimento: venc ?? null, pedido: l.pedido ?? null };
 }
 
 // Entregar o arquivo: só depois de o banco dizer, com o login da pessoa, que ela vê o anexo.
