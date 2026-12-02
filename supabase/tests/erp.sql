@@ -11685,5 +11685,124 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'erp._decidir_pedi
   'alçada do pedido: as funções internas, a foto e os votos ficam fora da API');
 rollback;
 
+\echo '# pedido de compra, parte 3: título do pedido, ateste de recebimento e dispensa (Moises, 2/12/2026)'
+begin;
+select pg_temp.sis();
+insert into erp.centro_aprovadores values (:'cc_mkt', :'gestor') on conflict do nothing;
+insert into erp.listas_financeiro (lista, user_id) values ('AF', :'contador') on conflict do nothing;
+insert into erp.alcadas_pedido (id, centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values ('8a000000-0000-0000-0000-000000000011', :'cc_mkt', pg_temp.nat('05.01.04'), 5000, array['P:' || :'diretor2'], true),
+       ('8a000000-0000-0000-0000-000000000012', :'cc_mkt', pg_temp.nat('05.01.04'), null, '{AREA,AF}', false);
+select pg_temp.volta();
+-- o pedido de 1.000 do fornecedor 008, com PIX fixo no CNPJ dele, lançado pelo analista e aprovado
+select pg_temp.como(:'analista');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, numero, descricao, inicio, valor_total)
+values ('6b000000-0000-0000-0000-0000000000e1', :'spe', 'pedido', '10000000-0000-0000-0000-000000000008', 'x', 'Teste do título', '2026-09-01', 1000);
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6b000000-0000-0000-0000-0000000000e1', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+insert into erp.pedido_itens (compromisso_id, ordem, descricao, unidade, quantidade, preco_unitario)
+values ('6b000000-0000-0000-0000-0000000000e1', 1, 'Item', 'un', 1, 1000);
+insert into erp.pedido_parcelas (compromisso_id, numero, data_prevista, valor) values ('6b000000-0000-0000-0000-0000000000e1', 1, '2026-11-20', 1000);
+insert into erp.compromisso_pagamentos (compromisso_id, modo, pix_tipo, pix_chave)
+values ('6b000000-0000-0000-0000-0000000000e1', 'pix', 'cpf_cnpj', '88888888000188');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000e1', true) = 'aprovado', 'título do pedido: o pedido aprovado na faixa que dispensa');
+select pg_temp.como(:'diretor');
+select pg_temp.ok((select (j->>'saldo')::numeric = 1000 and (j->>'dispensa')::boolean and j->>'forma' = 'pix'
+                          and jsonb_array_length(j->'rateio') = 1 and jsonb_array_length(j->'parcelas') = 1
+                     from api.pedido_para_titulo('6b000000-0000-0000-0000-0000000000e1') j),
+  'título do pedido: a tela puxa do pedido o rateio, a forma, as parcelas e o saldo');
+create temp table nota_ped as select jsonb_build_object(
+  'empresa', :'spe', 'fornecedor', '10000000-0000-0000-0000-000000000008', 'compromisso', '6b000000-0000-0000-0000-0000000000e1',
+  'tipo', 'nfse', 'emissao', '2026-11-05', 'competencia', '2026-11-01',
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.04'), 'percentual', 100)),
+  'parcelas', '[{"vencimento": "2026-11-20", "forma": "pix", "pix_tipo": "cpf_cnpj", "pix_chave": "88888888000188"}]'::jsonb) j;
+grant select on nota_ped to public;
+-- a primeira entrega: 600, com a nota anexada, a forma do pedido; lança o gestor, atesta quem pediu (o analista)
+select pg_temp.como(:'gestor');
+select (api.registrar_anexo('NF P1.pdf', 'application/pdf', 1000, repeat('d', 64))->>'id') as anx1 \gset
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-1', 'valor', 600, 'anexos', jsonb_build_array(:'anx1')) from nota_ped)) as tp1 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select count(*) = 1 and bool_and(compromisso_id = '6b000000-0000-0000-0000-0000000000e1' and alcada_id is null
+                                                    and fases = array['P:' || :'analista'] and not falta_aprovadores)
+                     from erp.titulo_alcadas where titulo_id = :'tp1'),
+  'título do pedido: dispensado, o título só espera o ateste de recebimento de quem pediu');
+select pg_temp.ok(not erp.titulo_aprovado(:'tp1'), 'título do pedido: sem o ateste, não vai ao Sienge');
+select pg_temp.volta();
+select pg_temp.como(:'gestor');
+select pg_temp.erro_igual(format($$select erp.decidir_titulo(%L, true)$$, :'tp1'),
+  'Quem lançou não aprova o próprio lançamento', 'título do pedido: quem lançou não atesta o recebimento');
+select pg_temp.como(:'contador');
+select pg_temp.falha(format($$select erp.decidir_titulo(%L, true)$$, :'tp1'), 'título do pedido: a AF não atesta no lugar de quem pediu');
+select pg_temp.como(:'analista');
+select pg_temp.ok(erp.decidir_titulo(:'tp1', true) = 'aprovado', 'título do pedido: quem pediu atesta o recebimento e o título fica aprovado');
+select pg_temp.sis();
+select pg_temp.ok(erp.titulo_aprovado(:'tp1'), 'título do pedido: atestado, o título está aprovado');
+select pg_temp.volta();
+-- sem o arquivo da nota: as faixas de sempre
+select pg_temp.como(:'diretor');
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-2', 'valor', 100) from nota_ped)) as tp2 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(compromisso_id is null and alcada_id is not null) from erp.titulo_alcadas where titulo_id = :'tp2')
+                  and erp._pedido_dispensa((select t from erp.titulos t where id = :'tp2'), true) = 'A nota não tem o arquivo anexado',
+  'título do pedido: sem o arquivo da nota, segue as faixas');
+select pg_temp.volta();
+-- outra chave PIX: as faixas
+select pg_temp.como(:'diretor');
+select (api.registrar_anexo('NF P3.pdf', 'application/pdf', 1000, repeat('e', 64))->>'id') as anx3 \gset
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-3', 'valor', 100, 'anexos', jsonb_build_array(:'anx3'),
+  'parcelas', '[{"vencimento": "2026-11-20", "forma": "pix", "pix_tipo": "email", "pix_chave": "conserta@example.com"}]'::jsonb) from nota_ped)) as tp3 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(compromisso_id is null) from erp.titulo_alcadas where titulo_id = :'tp3')
+                  and erp._pedido_dispensa((select t from erp.titulos t where id = :'tp3'), true) = 'A forma de pagamento não é a aprovada no pedido',
+  'título do pedido: forma diferente da aprovada, segue as faixas');
+select pg_temp.volta();
+-- passa do saldo (600 + 100 + 100 já lançados; mais 250 dá 1.050): as faixas; com 10% de tolerância, dispensa
+select pg_temp.como(:'diretor');
+select (api.registrar_anexo('NF P4.pdf', 'application/pdf', 1000, repeat('f', 64))->>'id') as anx4 \gset
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-4', 'valor', 250, 'anexos', jsonb_build_array(:'anx4')) from nota_ped)) as tp4 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(compromisso_id is null) from erp.titulo_alcadas where titulo_id = :'tp4')
+                  and erp._pedido_dispensa((select t from erp.titulos t where id = :'tp4'), true) = 'A nota passa do saldo do pedido',
+  'título do pedido: a nota que passa do saldo segue as faixas');
+update erp.regra_alcada_pagamento set pedido_tolerancia_pct = 10;
+select pg_temp.ok(erp._pedido_dispensa((select t from erp.titulos t where id = :'tp4'), true) is null,
+  'título do pedido: dentro da tolerância configurada, o saldo passa');
+-- a regra de hoje deixou de dispensar (a natureza reclassificada cai em outra regra, ou a faixa mudou)
+update erp.alcadas_pedido set dispensa_titulo = false where id = '8a000000-0000-0000-0000-000000000011';
+select pg_temp.ok(erp._pedido_dispensa((select t from erp.titulos t where id = :'tp1'), true) = 'A regra de hoje não dispensa o título',
+  'título do pedido: a regra de hoje também tem de dispensar');
+update erp.alcadas_pedido set dispensa_titulo = true where id = '8a000000-0000-0000-0000-000000000011';
+select pg_temp.volta();
+-- quem pediu lança o título (1.100 com a tolerância de 10%): atesta o gestor do centro
+select pg_temp.como(:'analista');
+select (api.registrar_anexo('NF P5.pdf', 'application/pdf', 1000, repeat('9', 64))->>'id') as anx5 \gset
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-5', 'valor', 50, 'anexos', jsonb_build_array(:'anx5')) from nota_ped)) as tp5 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(compromisso_id is not null and fases = '{AREA}') from erp.titulo_alcadas where titulo_id = :'tp5'),
+  'título do pedido: quem pediu lançou o título, atesta o gestor do centro');
+select pg_temp.volta();
+select pg_temp.como(:'gestor');
+select pg_temp.ok(erp.decidir_titulo(:'tp5', true) = 'aprovado', 'título do pedido: o gestor atesta o recebimento');
+select pg_temp.como(:'diretor');
+select pg_temp.ok((select (j->>'lancado')::numeric = 1100 and (j->>'saldo')::numeric = -100
+                     from api.pedido_para_titulo('6b000000-0000-0000-0000-0000000000e1') j),
+  'título do pedido: cada título desconta do saldo, dispensado ou não');
+select pg_temp.sis();
+select pg_temp.ok(not has_function_privilege('authenticated', 'erp.tg_pedido_dispensa()', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp._pedido_dispensa(erp.titulos,boolean)', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp._alcada_faixas(erp.titulos)', 'EXECUTE')
+                  and not has_function_privilege('erp_config', 'erp.tg_pedido_dispensa()', 'EXECUTE')
+                  and has_function_privilege('authenticated', 'api.pedido_para_titulo(uuid)', 'EXECUTE')
+                  and (select pg_get_userbyid(proowner) = 'erp_situacao' and prosecdef from pg_proc where oid = 'erp.tg_pedido_dispensa()'::regprocedure),
+  'título do pedido: a decisão é do banco, fora da API');
+rollback;
+
 \echo '# fim'
 do $$ begin raise notice 'TODOS OS TESTES PASSARAM'; end $$;
