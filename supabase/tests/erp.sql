@@ -1074,7 +1074,7 @@ select pg_temp.ok(not exists (
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
        '_no_grupo_notas','_cuido_pj','designar_notas','retirar_notas','classificar_emitente','decidir_pedido_emitente','usar_forma_do_cadastro',
        'tem_poder','definir_poder','definir_minimo_poder','previa_mover',
-       'certificado_autorizar','registrar_certificado')),
+       'certificado_autorizar','registrar_certificado','criar_empresa')),
   'catálogo: das funções security definer, authenticated só executa as da lista (RPCs e conferências de quem está logado)');
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._aplicar_mudanca_acesso(uuid)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp.gerar_avisos_sucessao()', 'EXECUTE')
@@ -11238,6 +11238,66 @@ select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.o
                                where n.nspname = 'api' and p.proname in ('certificados','certificado_autorizar','registrar_certificado')
                                  and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
   'certificado: as funções da tela são invoker e anon não as executa');
+rollback;
+
+\echo '# nova empresa (master, AF e AD criam; o master é avisado)'
+begin;
+select pg_temp.sis();
+insert into erp.listas_financeiro (lista, user_id) values ('AF', :'analista'), ('AD', :'diretor2') on conflict do nothing;
+insert into erp.pessoas (tipo, nome, documento) values ('juridica', 'FORNECEDOR QUE VIRA SPE', '66666666000191');
+insert into erp.pessoas (tipo, nome, documento, restrita) values ('juridica', 'PJ RESTRITO', '77777777000191', true);
+select pg_temp.volta();
+select pg_temp.como(:'leitor');
+select pg_temp.ok(not api.posso_criar_empresa(), 'nova empresa: a tela diz a quem só consulta que não cria');
+select pg_temp.erro_igual($$select api.criar_empresa('55555555000191', 'SPE NOVA LTDA', null, 'spe', null)$$,
+  'Só o master, AF e AD criam empresa', 'nova empresa: quem só consulta não cria');
+select pg_temp.como(:'ti');
+select pg_temp.falha($$select api.criar_empresa('55555555000191', 'SPE NOVA LTDA', null, 'spe', null)$$, 'nova empresa: o administrador (TI) não cria');
+select pg_temp.como(:'analista');
+select pg_temp.ok(api.posso_criar_empresa(), 'nova empresa: AF cria');
+select pg_temp.erro_igual($$select api.criar_empresa('55555555000192', 'SPE NOVA LTDA', null, 'spe', null)$$,
+  'CNPJ inválido', 'nova empresa: CNPJ com dígito errado é recusado');
+select pg_temp.erro_igual($$select api.criar_empresa('33.333.333/0001-33', 'OUTRA', null, 'spe', null)$$,
+  'Já existe uma empresa do grupo com este CNPJ', 'nova empresa: CNPJ de empresa do grupo é recusado');
+select pg_temp.ok(api.criar_empresa('77777777000191', 'QUALQUER', null, 'spe', null) is null,
+  'nova empresa: pessoa restrita (PJ) não vira empresa (a tela recebe nulo)');
+select pg_temp.ok(not exists (select 1 from erp.pessoas where documento = '77777777000191'),
+  'nova empresa (S-150): depois da tentativa, AF continua sem ver a pessoa restrita');
+select pg_temp.ok(not exists (select 1 from erp.empresas e where e.apelido = 'QUALQUER'),
+  'nova empresa (S-150): a tentativa com CNPJ restrito não cria empresa');
+select pg_temp.erro_igual($$select api.criar_empresa('55555555000191', 'SPE NOVA LTDA', null, 'banco', null)$$,
+  'Tipo inválido', 'nova empresa: tipo fora da lista é recusado');
+select api.criar_empresa('55.555.555/0001-91', '  SPE   NOVA LTDA ', 'Residencial Novo', 'spe', 'SPE 09') as nova \gset
+select pg_temp.ok((select e.apelido = 'SPE 09' and e.tipo = 'spe' and e.ativa and p.nome = 'SPE NOVA LTDA' and p.documento = '55555555000191'
+                     and p.nome_fantasia = 'Residencial Novo'
+                     from erp.empresas e join erp.pessoas p on p.id = e.pessoa_id where e.id = :'nova'),
+  'nova empresa: nasce com CNPJ só com os dígitos, razão social arrumada, nome fantasia, tipo e apelido');
+select pg_temp.erro_igual($$select api.criar_empresa('66666666000191', 'SPE DEZ LTDA', null, 'spe', 'SPE 09')$$,
+  'Já existe uma empresa com o apelido SPE 09', 'nova empresa: o apelido passa pela regra de sempre');
+select pg_temp.como(:'diretor2');
+select api.criar_empresa('66666666000191', 'SPE DEZ LTDA', null, 'spe', null) as dez \gset
+select pg_temp.ok((select count(*) = 1 and min(p.nome) = 'SPE DEZ LTDA' from erp.pessoas p where p.documento = '66666666000191')
+                  and (select pessoa_id from erp.empresas where id = :'dez') = (select id from erp.pessoas where documento = '66666666000191'),
+  'nova empresa: CNPJ que já era fornecedor vira a mesma pessoa, com a razão social digitada (AD cria)');
+select pg_temp.como(null);
+select pg_temp.ok((select count(*) = 2 from erp.notificacoes n join erp.master m on m.user_id = n.user_id where n.tipo = 'empresa_criada'),
+  'nova empresa: o master é avisado de cada uma');
+select pg_temp.ok((select p.nome = 'PJ RESTRITO' and p.nome_fantasia is null and p.restrita and p.ativa
+                     and not exists (select 1 from erp.empresas e where e.pessoa_id = p.id)
+                   from erp.pessoas p where p.documento = '77777777000191'),
+  'nova empresa (S-150): a pessoa restrita fica como estava');
+select pg_temp.ok((select count(*) = 1 from erp.notificacoes n join erp.master m on m.user_id = n.user_id
+                    where n.tipo = 'empresa_recusada_restrita')
+                  and (select count(*) = 1 from erp.eventos where tipo = 'empresa_recusada_restrita' and por = :'analista'
+                         and dados->>'cnpj' = '77777777000191'),
+  'nova empresa (S-150): a tentativa com CNPJ restrito avisa o master, com quem tentou');
+select pg_temp.ok(not exists (select 1 from erp.notificacoes n where n.tipo = 'empresa_recusada_restrita'
+                               and n.user_id not in (select user_id from erp.master)),
+  'nova empresa (S-150): só o master recebe o aviso da tentativa');
+select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                               where n.nspname = 'api' and p.proname in ('posso_criar_empresa','criar_empresa')
+                                 and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),
+  'nova empresa: as funções da tela são invoker e anon não as executa');
 rollback;
 
 \echo '# fim'

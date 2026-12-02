@@ -2,8 +2,11 @@
 // O apelido se edita no lugar, sem Editar nem Salvar (BKM Terrenos, ficha/edicao.tsx): grava ao sair do campo ou no
 // Enter, Esc volta o que estava. A regra (quem muda, tamanho, repetido) está no banco, migration _erp_empresa_apelido.
 import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Kv, Secao, Vazio, type Linha } from '../components/Comum';
+import { COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Secao, Vazio, type Linha } from '../components/Comum';
+import { Popup } from '../components/Rastro';
+import { Campo } from './Lancar';
 import { certificadosLigado, enviarCertificado, type Certificados } from '../lib/certificados';
 import { data, dataHora, documento } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
@@ -18,6 +21,12 @@ const nome = (e: Empresa) => e.apelido ?? e.razao_social;
 export function Empresas() {
   const pg = usePagina('/empresas');
   const q = useQuery({ queryKey: ['empresas'], queryFn: () => rpc<Empresa[]>('empresas') });
+  const posso = useQuery({ queryKey: ['posso_criar_empresa'], queryFn: () => rpc<boolean>('posso_criar_empresa') });
+  // Nova empresa no endereço (?novo=1), como a Nova previsão
+  const [sp, setSp] = useSearchParams();
+  const novo = sp.get('novo') === '1';
+  const nav = useNavigate();
+  const abrirNovo = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('novo', '1'); else n.delete('novo'); setSp(n); };
   const todas = (q.data ?? []).filter(e => acha(pg.busca, e.apelido, e.razao_social, e.documento));
   const linha = (e: Empresa): Linha => ({
     id: e.id,
@@ -30,7 +39,10 @@ export function Empresas() {
   return (
     <>
       <div className="f-pag">
-        <Cab t="Empresas" abas={false}>{pg.busca && <button className="btn t" onClick={pg.limpar}>Limpar busca</button>}</Cab>
+        <Cab t="Empresas" abas={false}>
+          {pg.busca && <button className="btn t" onClick={pg.limpar}>Limpar busca</button>}
+          {posso.data && <button className="btn p" onClick={() => abrirNovo(true)}><Ic n="add" s={18} />Nova empresa</button>}
+        </Cab>
         {q.isLoading ? <Carregando /> : q.error ? <Vazio t={mensagemErro(q.error)} />
           : !todas.length ? <Vazio t={pg.busca ? 'Nada encontrado.' : 'Nenhuma empresa cadastrada.'} limpar={pg.busca ? pg.limpar : undefined} />
           : <>
@@ -55,6 +67,7 @@ export function Empresas() {
           <Gaveta titulo="Empresa" fechar={pg.fechar}>{q.isLoading ? <Carregando /> : <Vazio t="Não encontrada ou sem acesso." />}</Gaveta>
         )
       )}
+      {novo && <NovaEmpresa fechar={() => abrirNovo(false)} criada={id => { const n = new URLSearchParams(sp); n.delete('novo'); const q2 = n.toString(); nav(`/empresas/${id}${q2 ? `?${q2}` : ''}`); }} />}
     </>
   );
 }
@@ -155,5 +168,62 @@ function Certificado({ e }: { e: Empresa }) {
         </form>
       )}
     </Secao>
+  );
+}
+
+const TIPOS = Object.entries(TIPO) as [Empresa['tipo'], string][];
+
+/** Nova empresa (Moises, 1/12/2026; criam o master, AF e AD): CNPJ, razão social, nome fantasia, tipo e apelido. As
+ *  regras (quem cria, dígito do CNPJ, CNPJ repetido, apelido) são do banco (api.criar_empresa), e a mensagem dele
+ *  aparece no pé. Criada, a gaveta da empresa abre, para mandar o certificado A1. */
+function NovaEmpresa({ fechar, criada }: { fechar: () => void; criada: (id: string) => void }) {
+  const qc = useQueryClient();
+  const [cnpj, setCnpj] = useState('');
+  const [razao, setRazao] = useState('');
+  const [fantasia, setFantasia] = useState('');
+  const [tipo, setTipo] = useState<Empresa['tipo'] | ''>('spe');
+  const [apelido, setApelido] = useState('');
+  const [tentou, setTentou] = useState(false);
+  const limpo = cnpj.toUpperCase().replace(/[^0-9A-Z]/g, '');
+  const falta = [!limpo && 'o CNPJ', !razao.trim() && 'a razão social', !tipo && 'o tipo'].filter(Boolean) as string[];
+  const enviar = useMutation({
+    mutationFn: async () => {
+      const id = await rpc<string | null>('criar_empresa', { p_cnpj: limpo, p_razao_social: razao, p_nome_fantasia: fantasia || null, p_tipo: tipo, p_apelido: apelido || null });
+      // nulo = CNPJ que não pode virar empresa do grupo (o banco registra a tentativa)
+      if (!id) throw new Error('Este CNPJ não pode ser usado para uma empresa do grupo. Fale com o master.');
+      return id;
+    },
+    onSuccess: id => { for (const k of ['empresas', 'lancamento_opcoes', 'certificados']) qc.invalidateQueries({ queryKey: [k] }); criada(id); },
+  });
+  const criar = () => { setTentou(true); if (!falta.length) enviar.mutate(); };
+  return (
+    <Popup titulo="Nova empresa" fechar={fechar} pe={<>
+      {enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
+        : tentou && falta.length ? <span className="lt-erro"><Ic n="warn" s={18} />Falta {falta.join(', ')}.</span> : <span className="esp" />}
+      <button className="btn t" onClick={fechar}>Cancelar</button>
+      <button className="btn p" onClick={criar} disabled={enviar.isPending}>{enviar.isPending ? 'Criando…' : 'Criar empresa'}</button>
+    </>}>
+      <p className="sec lt-intro">A empresa nasce ativa e o master é avisado. Depois de criada, a gaveta dela abre para você mandar o certificado A1.</p>
+      <section className="lt-sec"><div className="kv lt-kv">
+        <Campo r="CNPJ">
+          <input className={`lt-in num ${tentou && !limpo ? 'err' : ''}`} value={limpo.length === 14 ? documento(limpo) : cnpj} maxLength={18}
+            placeholder="00.000.000/0000-00" onChange={e => { setCnpj(e.target.value); enviar.reset(); }} autoFocus />
+        </Campo>
+        <Campo r="Razão social">
+          <input className={`lt-in ${tentou && !razao.trim() ? 'err' : ''}`} value={razao} maxLength={200} onChange={e => { setRazao(e.target.value); enviar.reset(); }} />
+        </Campo>
+        <Campo r="Nome fantasia" msg="Opcional.">
+          <input className="lt-in" value={fantasia} maxLength={200} onChange={e => setFantasia(e.target.value)} />
+        </Campo>
+        <Campo r="Tipo">
+          <select className={`lt-in ${tentou && !tipo ? 'err' : ''}`} value={tipo} onChange={e => setTipo(e.target.value as Empresa['tipo'])}>
+            {TIPOS.map(([k, r]) => <option key={k} value={k}>{r}</option>)}
+          </select>
+        </Campo>
+        <Campo r="Apelido" msg="Opcional. Nome pelo qual o sistema chama a empresa; vazio, vale a razão social.">
+          <input className="lt-in" value={apelido} maxLength={40} placeholder="Ex.: SPE 09" onChange={e => { setApelido(e.target.value); enviar.reset(); }} />
+        </Campo>
+      </div></section>
+    </Popup>
   );
 }
