@@ -2,7 +2,7 @@
 
 [← Sumário](../README.md)
 
-> 🟡 Partes 1 a 4 juntadas (PRs #159 a #162). A parte 5, a nota que acha o pedido pelo número, está em revisão (2/dez/2026).
+> ✅ No sistema: as cinco partes juntadas em 2/dez/2026 (PRs #159 a #163). Falta a tela das alçadas do pedido.
 
 ## Para que serve
 
@@ -23,7 +23,7 @@ Ele roda só no ERP BKM: o pedido não vai para o Sienge.
 
 ✅ Decidido (Moises, 2/dez/2026): o pedido aprovado vira previsão no fluxo de caixa e PRV no Sienge.
 
-O pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
+✅ Parte 2, no sistema (PR #160, juntado em 2/dez/2026; ⏳ a tela das alçadas ainda não existe, ver "As telas"): o pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
 
 - ✅ A regra vale por **divisão do centro**, em qualquer nível. Também pode valer para o centro inteiro ou para todos os centros. Ela pode valer para todas as naturezas ou só para uma natureza, e nesse caso vale também para as naturezas abaixo dela (Moises, 2/dez/2026).
 - Cada regra tem faixas de valor. Cada faixa diz:
@@ -33,7 +33,7 @@ O pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheir
 - 🟡 Qual regra vale (proposta da equipe): para cada linha do rateio, vale a regra mais próxima. O sistema sobe da divisão da linha até o centro e, de lá, às regras gerais. Em cada nível, a regra da natureza vem antes da regra de todas as naturezas.
 - 🟡 Sem nenhuma regra do pedido, valem as faixas de aprovação do título de hoje, sem dispensa (proposta da equipe).
 - ✅ Se o pedido cai em mais de uma regra, cada uma aprova a sua parte, e o pedido só fica aprovado quando todas aprovarem. Assim vence sempre a mais exigente.
-- ✅ Contra o fracionamento, a faixa é escolhida pelo maior destes dois valores: o valor inteiro do pedido, ou a soma dos pedidos ativos do mesmo fornecedor na mesma divisão nos últimos 30 dias.
+- ✅ Contra o fracionamento, a faixa é escolhida pelo maior destes dois valores: o valor inteiro do pedido, ou a soma dos pedidos ativos ou já encerrados do mesmo fornecedor na mesma divisão, lançados nos últimos 30 dias (encerrar um pedido não o tira da soma dos seguintes).
 - ✅ Linha sem centro: aprovam AF e AO, ou a AD sozinha, como no título (Moises, 18/nov/2026).
 - ✅ Pedido com natureza do PJ: só o master ou um designado aprova (Moises, 18/nov/2026), e esse pedido nunca dispensa o título (Moises, 2/dez/2026).
 - ✅ A regra usada fica **gravada no pedido** quando ele fica completo. Mudar a regra depois não mexe no pedido já lançado. Uma versão nova do pedido usa a regra do dia.
@@ -69,6 +69,8 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 
 ## O título do pedido
 
+✅ Parte 3, no sistema (PR #161, juntado em 2/dez/2026; telas na parte 4, PR #162).
+
 - ✅ O título do pedido puxa do pedido o fornecedor, a empresa, o rateio, a forma de pagamento e as parcelas, e mostra quanto já foi lançado e o saldo (Moises, 2/dez/2026). Um pedido pode ter vários títulos, e cada um desconta do saldo.
 - ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
   - é o mesmo fornecedor do pedido;
@@ -93,7 +95,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 
 ## As telas
 
-🟡 Parte 4, em revisão.
+✅ Parte 4, no sistema (PR #162, juntado em 2/dez/2026).
 
 **Suprimentos › Compras › Pedidos de compra** (menu da esquerda; antes ficava em Financeiro › Contas a pagar, mudado a pedido do Moises em 2/dez/2026) lista os pedidos em quatro grupos: Em aprovação, Recusados, Aprovados (com o saldo que falta lançar) e Encerrados e cancelados (escondidos, aparecem pelo quadro de cima). O pedido alterado depois de aprovado mostra o selo **Alterado**.
 
@@ -118,6 +120,8 @@ O pedido em aprovação aparece em **Para aprovar** com o tipo "Pedido de compra
 🟡 A tela das **alçadas do pedido** (as regras por divisão e natureza, com as faixas e a dispensa) ainda não existe, como a das alçadas do título. Até lá, a regra é gravada no banco a pedido da AF ou da AD, com o ok do master.
 
 ## A nota que acha o pedido sozinha
+
+✅ Parte 5, no sistema (PR #163, juntado em 2/dez/2026).
 
 Ao subir a nota no **Lançar título**, o sistema procura o número do pedido escrito nela: no campo do pedido da NF-e ou, no texto da nota, "Pedido BKM nº 11", "Pedido 11", "Nº do pedido 11" e parecidos. Achando, o pedido aparece em primeiro lugar em "De onde vem esta nota?", com o motivo "número do pedido na nota", e já vem escolhido: a tela se preenche pelo pedido, como em "Lançar nota deste pedido", e a faixa diz o número, o saldo e se a nota fica dispensada.
 
