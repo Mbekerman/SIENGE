@@ -53,8 +53,12 @@ export function Campo({ r, children, msg, topo }: { r: string; children: ReactNo
   </>;
 }
 
-export function LancarTitulo({ fechar, lancado, pedido }: { fechar: () => void; lancado: (id: string) => void; pedido?: string }) {
+export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: () => void; lancado: (id: string) => void; pedido?: string }) {
   const qc = useQueryClient();
+  // o pedido da nota: o da página Pedidos (fixo) ou o que a pessoa escolhe entre os candidatos da leitura (o número do
+  // pedido escrito na nota o põe no alto; parte 5 do pedido de compras, migration 20261202000500)
+  const [pedidoSel, setPedidoSel] = useState<string | undefined>(pedidoFixo);
+  const pedido = pedidoSel;
   // nota de um pedido de compra (Pedidos › Lançar nota deste pedido): empresa, fornecedor, rateio, forma de pagamento e as
   // previsões do pedido vêm dele; o banco liga o título ao pedido e decide a dispensa da alçada (migration 20261202000300)
   const pdq = useQuery({ queryKey: ['pedido', pedido], queryFn: () => rpc<PedidoDetalhe | null>('pedido', { p_id: pedido }), enabled: Boolean(pedido) });
@@ -173,6 +177,14 @@ export function LancarTitulo({ fechar, lancado, pedido }: { fechar: () => void; 
   const sugeridas = o && mascaraTom && !arq?.identificacao?.empresa && !empresa ? empresasPelaMascara(mascaraTom, o.empresas) : [];
   const usarCandidato = (c: Identificacao['candidatos'][number] | null) => {
     setCand(c?.id ?? null);
+    // o pedido escolhido entre os candidatos liga a nota a ele e preenche pelo pedido, como em Pedidos › Lançar nota;
+    // outro candidato (ou nenhum) desliga o pedido escolhido aqui, nunca o que veio da página Pedidos
+    const doCand = c && (c.tipo === 'pedido' || c.compromisso_tipo === 'pedido') ? c.compromisso_id ?? undefined : undefined;
+    const novo = pedidoFixo ?? doCand;
+    if (novo !== pedidoSel) {
+      preenchido.current = false; formaPedido.current = false; doPedido.current = false;
+      setPedidoSel(novo);
+    }
     if (!c) { setPrevs([]); return; }
     if (c.empresa_id && c.empresa_id !== empresa) setEmpresa(c.empresa_id);
     if (c.rateio.length) setLinhas(c.rateio.map(x => ({ ...novaLinha(String(x.percentual)), nucleo: x.nucleo, centro: x.centro, divisao: x.divisao ?? '', natureza: x.natureza })));

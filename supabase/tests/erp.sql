@@ -11948,5 +11948,74 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_lanca
   'telas do pedido: a conta do lançado e a guarda do pedido leem sem o RLS, e a conta inteira não é da API');
 rollback;
 
+\echo '# pedido de compra, parte 5: a nota casa com o pedido pelo número'
+begin;
+select pg_temp.sis();
+insert into erp.centro_aprovadores values (:'cc_mkt', :'gestor') on conflict do nothing;
+insert into erp.alcadas_pedido (id, centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values ('8a000000-0000-0000-0000-000000000031', :'cc_mkt', pg_temp.nat('05.01.04'), 5000, array['P:' || :'diretor2'], true);
+select pg_temp.volta();
+select pg_temp.como(:'analista');
+create temp table ped5 as select jsonb_build_object(
+  'empresa', :'spe', 'fornecedor', '10000000-0000-0000-0000-000000000008', 'descricao', 'Faixas da feira',
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.04'), 'percentual', 100)),
+  'itens', '[{"descricao": "Faixa", "quantidade": 4, "preco_unitario": 100}]'::jsonb,
+  'parcelas', '[{"data": "2026-12-20", "valor": 400}]'::jsonb,
+  'pagamento', '{"modo": "pix", "pix_tipo": "cpf_cnpj", "pix_chave": "88888888000188"}'::jsonb) j;
+grant select on ped5 to public;
+select api.salvar_pedido((select j from ped5)) as q1 \gset
+select api.salvar_pedido((select j from ped5)) as q2 \gset
+set constraints all immediate; set constraints all deferred;
+select numero as n1 from erp.compromissos where id = :'q1' \gset
+select numero as n2 from erp.compromissos where id = :'q2' \gset
+-- em aprovação: nem pelo número
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+                    'tomador', :'doc_spe', 'emitente', '88888888000188', 'pedido', :'n1', 'valor', 400))->'candidatos') c
+                   where c->>'compromisso_id' in (:'q1', :'q2')),
+  'pedido na nota: o pedido em aprovação não é candidato, nem com o número na nota');
+select pg_temp.como(:'diretor2');
+select api.decidir('pedido', :'q1', 'aprovar');
+select api.decidir('pedido', :'q2', 'aprovar');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'analista');
+-- o número na nota põe o pedido no alto, uma vez só (sem as previsões dele)
+select pg_temp.ok((select c->>'tipo' = 'pedido' and c->>'id' = :'q1' and (c->>'valor')::numeric = 400 and c->>'data' = '2026-12-20'
+                          and c->'motivos' ? 'número do pedido na nota' and c->'motivos' ? 'mesmo fornecedor'
+                          and (c->>'pontos')::int >= 20 and jsonb_array_length(c->'rateio') = 1
+                     from jsonb_array_elements(api.identificar_nota(jsonb_build_object('tomador', :'doc_spe', 'emitente', '88.888.888/0001-88',
+                            'pedido', 'Pedido BKM nº ' || :'n1', 'valor', 400, 'vencimento', '2026-12-20'))->'candidatos') with ordinality x(c, i)
+                    where i = 1),
+  'pedido na nota: o pedido do número lido vem primeiro, com o saldo, a parcela, o rateio e o motivo');
+select pg_temp.ok((select count(*) filter (where c->>'compromisso_id' = :'q1') = 1
+                          and count(*) filter (where c->>'tipo' = 'previsao' and c->>'compromisso_id' in (:'q1', :'q2')) = 0
+                          and count(*) filter (where c->>'tipo' = 'contrato' and c->>'compromisso_tipo' = 'pedido') = 0
+                     from jsonb_array_elements(api.identificar_nota(jsonb_build_object('tomador', :'doc_spe', 'emitente', '88888888000188',
+                            'pedido', :'n1', 'valor', 400, 'vencimento', '2026-12-20'))->'candidatos') c),
+  'pedido na nota: o pedido aparece uma vez só, sem as previsões dele nem como contrato');
+-- sem o número: pelo fornecedor, como os contratos, e sem o motivo do número
+select pg_temp.ok((select count(*) = 2 and bool_and(not c->'motivos' ? 'número do pedido na nota')
+                     from jsonb_array_elements(api.identificar_nota(jsonb_build_object('tomador', :'doc_spe', 'emitente', '88888888000188',
+                            'valor', 400, 'vencimento', '2026-12-20'))->'candidatos') c
+                    where c->>'tipo' = 'pedido'),
+  'pedido na nota: sem o número, os pedidos aprovados do fornecedor entram pelo fornecedor');
+-- o número de outro fornecedor não traz o pedido
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+                    'tomador', :'doc_spe', 'emitente', :'doc_forn', 'pedido', :'n1', 'valor', 400))->'candidatos') c
+                   where c->>'tipo' = 'pedido'),
+  'pedido na nota: o número do pedido numa nota de outro fornecedor não traz o pedido');
+-- emitente sem cadastro: o número basta
+select pg_temp.ok(exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+                    'tomador', :'doc_spe', 'emitente', '11222333000181', 'pedido', :'n2', 'valor', 400))->'candidatos') c
+                   where c->>'id' = :'q2'),
+  'pedido na nota: com o emitente sem cadastro, o número do pedido traz o pedido');
+-- encerrado: sai
+select api.encerrar_pedido(:'q2');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar_nota(jsonb_build_object(
+                    'tomador', :'doc_spe', 'emitente', '88888888000188', 'pedido', :'n2'))->'candidatos') c
+                   where c->>'compromisso_id' = :'q2'),
+  'pedido na nota: o pedido encerrado ou cancelado não é candidato');
+rollback;
+
 \echo '# fim'
 do $$ begin raise notice 'TODOS OS TESTES PASSARAM'; end $$;

@@ -139,7 +139,7 @@ export interface Identificacao {
   empresa: { id: string; nome: string; razao_social: string; documento: string } | null;
   fornecedor: { id: string; nome: string; documento: string | null; fornecedor: boolean } | null;
   nota_repetida: { documento_id: string; titulo_id: string | null; tipo: string; numero: string; serie: string | null; emissao: string; valor: number; situacao: string }[];
-  candidatos: { tipo: 'previsao' | 'contrato'; id: string; compromisso_id: string | null; compromisso_tipo: string | null; numero: string | null;
+  candidatos: { tipo: 'previsao' | 'contrato' | 'pedido'; id: string; compromisso_id: string | null; compromisso_tipo: string | null; numero: string | null;
                 descricao: string | null; valor: number | null; data: string | null; empresa_id: string; pontos: number; motivos: string[];
                 rateio: { nucleo: string; centro: string; divisao: string | null; natureza: string; percentual: number }[] }[];
   pagamento: { forma: 'pix' | 'boleto'; pix_tipo: 'cpf_cnpj' | 'email' | 'telefone' | 'aleatoria' | null; pix_chave: string | null; de_titulo: string } | null;
