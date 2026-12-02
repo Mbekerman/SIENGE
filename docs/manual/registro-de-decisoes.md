@@ -6,7 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
-| 2/dez/2026 | Cadastro do PJ aberto a todos, com o selo Credor PJ, para lançar despesas que não são salário (reembolso aparece no centro de custo); a remuneração segue secreta na natureza do PJ; as naturezas de pessoal nem aparecem para fornecedor PJ. Substitui a regra de 19/nov (🟡 PR #165) | [Aprovações](transversais/aprovacoes.md#pagamento-de-funcionários-pj) |
+| 2/dez/2026 | Cadastro do PJ aberto a todos, com o selo Credor PJ, para lançar despesas que não são salário (reembolso aparece no centro de custo); a remuneração segue secreta na natureza do PJ; as naturezas de pessoal nem aparecem para fornecedor PJ. Substitui a regra de 19/nov (✅ PR #165) | [Aprovações](transversais/aprovacoes.md#pagamento-de-funcionários-pj) |
 | 2/dez/2026 | Menu: módulo novo **Suprimentos**, com Compras › Pedidos de compra e Contratos › Contas recorrentes; Financeiro › Contas a pagar fica com Visão geral, Títulos e Previsões; endereços iguais (✅ PR #164) | [Pedido de compra](suprimentos/pedido-de-compra.md#as-telas) |
 | 2/dez/2026 | Pedido de compra: a nota acha o pedido pelo número escrito nela (só aprovado, ativo e do mesmo fornecedor); sem número, os pedidos do fornecedor com saldo aparecem para escolher | [Pedido de compra](suprimentos/pedido-de-compra.md#a-nota-que-acha-o-pedido-sozinha) |
 | 2/dez/2026 | Pedido de compra, título: puxa tudo do pedido e desconta do saldo; dispensado da aprovação só com mesmo fornecedor e rateio, saldo, nota anexada, forma aprovada e conferência do boleto/PIX limpa (PJ nunca); o recebimento é atestado por outra pessoa | [Pedido de compra](suprimentos/pedido-de-compra.md) |

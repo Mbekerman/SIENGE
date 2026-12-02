@@ -139,7 +139,7 @@ Um gasto de marketing de R$ 300 mil, com as regras acima, passa pelo gestor de m
 
 ✅ Desde 18/nov/2026 (Moises), o título PJ tem uma aprovação: a do **master** ou de quem ele designou para o PJ. Os dois "ok" do mês sobre as tabelas continuam (Moises, 18/nov/2026): um do **RH**, que confere tudo menos a remuneração, e um do **master**, que confere a remuneração. Ainda sem código.
 
-✅ **O cadastro do PJ fica aberto; o segredo é a remuneração** (Moises, 2/dez/2026, no piloto do Marketing: "precisamos expor os fornecedores PJ pra lançar outras despesas neles que não sejam salário"; substitui a regra de 19/nov, em que só o master e os designados viam o cadastro). 🟡 No sistema pelo PR #165, ainda não juntado.
+✅ **O cadastro do PJ fica aberto; o segredo é a remuneração** (Moises, 2/dez/2026, no piloto do Marketing: "precisamos expor os fornecedores PJ pra lançar outras despesas neles que não sejam salário"; substitui a regra de 19/nov, em que só o master e os designados viam o cadastro). ✅ No sistema pelo PR #165, juntado em 2/dez/2026 (no bkm_dev, quando o Moises colar o SQL).
 
 - Todos acham o fornecedor PJ no cadastro e na busca, com o selo roxo **Credor PJ**. Nele se lança despesa comum, como um reembolso, que aparece no centro de custo como qualquer outra.
 - A remuneração continua na natureza do PJ, que só o master e os designados veem e lançam.
