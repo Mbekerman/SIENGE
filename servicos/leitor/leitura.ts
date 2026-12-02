@@ -37,11 +37,36 @@ export interface Leitura {
   valor_liquido?: number;
   retencoes?: Retencoes;
   descricao?: string;
+  pedido?: string;                // o número do pedido de compra da BKM escrito na nota (só os dígitos)
   parcelas?: Parcela[];
   boletos?: Boleto[];
   pix?: { chave?: string; copia_e_cola?: string };
   consumo?: { instalacao?: string; referencia?: string; vencimento?: string };
   avisos?: string[];
+}
+
+// O número do pedido de compra da BKM escrito na nota (pedido de compras, parte 5, 2/12/2026): "Pedido 123", "Pedido BKM
+// nº 123", "Ped. de compra: 123", "Nº do pedido 123". Só os dígitos, sem os zeros da frente, até 10. É só sugestão: o
+// banco só casa com pedido aprovado do mesmo fornecedor.
+const PEDIDO = [
+  /\bped(?:ido)?\.?\s*(?:de\s+compras?\s*)?(?:bkm\s*)?[:\-]?\s*(?:n[º°o]?\.?|n[úu]mero|num\.?|#)?\s*[:\-]?\s*(\d{1,10})(?![\d/]|[.,]\d)/i,
+  /\bn[º°o]\.?\s*(?:do\s+)?pedido\s*(?:de\s+compras?\s*)?[:\-]?\s*(\d{1,10})(?![\d/]|[.,]\d)/i,
+];
+export function numeroPedido(...textos: (string | undefined)[]): string | undefined {
+  for (const t of textos) {
+    if (!t) continue;
+    for (const re of PEDIDO) {
+      const m = re.exec(t);
+      const n = m?.[1].replace(/^0+/, '');
+      if (n) return n;
+    }
+  }
+  return undefined;
+}
+// O campo de pedido da NF-e (xPed): o número com ou sem um prefixo curto ("PC-123", "123"); outra coisa fica de fora.
+export function pedidoDoCampo(v: string | undefined): string | undefined {
+  const m = v ? /^\s*[A-Za-z.\-#º° ]{0,12}?(\d{1,10})\s*$/.exec(v) : null;
+  return m?.[1].replace(/^0+/, '') || numeroPedido(v);
 }
 
 export const soDigitos = (s: unknown) => (typeof s === 'string' ? s.replace(/\D/g, '') : '');

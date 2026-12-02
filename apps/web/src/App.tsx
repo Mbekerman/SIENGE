@@ -8,6 +8,7 @@ import { Titulos } from './pages/Titulos';
 import { Aprovar } from './pages/Aprovar';
 import { Previsoes } from './pages/Previsoes';
 import { Contratos } from './pages/Contratos';
+import { Pedidos } from './pages/Pedidos';
 import { ContasPagar } from './pages/ContasPagar';
 import { Empresas } from './pages/Empresas';
 import { Centros } from './pages/Centros';
@@ -31,6 +32,7 @@ export function App() {
         <Route path="/titulos/:id?" element={<Titulos />} />
         <Route path="/previsoes/:id?" element={<Previsoes />} />
         <Route path="/contratos/:id?" element={<Contratos />} />
+        <Route path="/pedidos/:id?" element={<Pedidos />} />
         <Route path="/empresas/:id?" element={<Empresas />} />
         <Route path="/centros/:id?" element={<Centros />} />
         <Route path="/poderes/:id?" element={<Poderes />} />

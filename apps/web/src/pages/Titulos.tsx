@@ -43,8 +43,8 @@ export function Titulos() {
   const [sp, setSp] = useSearchParams();
   const novo = sp.get('novo') === '1';
   const nav = useNavigate();
-  const semNovo = () => { const n = new URLSearchParams(sp); n.delete('novo'); const s = n.toString(); return s ? `?${s}` : ''; };
-  const abrirNovo = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('novo', '1'); else n.delete('novo'); setSp(n); };
+  const semNovo = () => { const n = new URLSearchParams(sp); n.delete('novo'); n.delete('pedido'); const s = n.toString(); return s ? `?${s}` : ''; };
+  const abrirNovo = (v: boolean) => { const n = new URLSearchParams(sp); if (v) n.set('novo', '1'); else { n.delete('novo'); n.delete('pedido'); } setSp(n); };
   const todos = (q.data ?? []).filter(t => acha(pg.busca, t.fornecedor, t.documento, t.numero, t.fornecedor_documento, t.areas, t.sienge_id));
   const grupos = G.filter(g => !pg.filtro || pg.filtro === g[0]);
   const linha = (t: Titulo): Linha => ({
@@ -81,7 +81,7 @@ export function Titulos() {
             </>}
       </div>
       {pg.id && <GavetaTitulo id={pg.id} fechar={pg.fechar} />}
-      {novo && <LancarTitulo fechar={() => abrirNovo(false)} lancado={id => nav(`/titulos/${id}${semNovo()}`)} />}
+      {novo && <LancarTitulo pedido={sp.get('pedido') ?? undefined} fechar={() => abrirNovo(false)} lancado={id => nav(`/titulos/${id}${semNovo()}`)} />}
     </>
   );
 }

@@ -174,7 +174,7 @@ Teste de 8/nov/2026 (título 8422): o título criado pela API aceitou o PIX depo
 - o contador "Encerradas ou canceladas" passa a se chamar "Encerradas".
 
 O #90 também traz a navegação nova (Moises, 18/nov/2026):
-- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos, Previsões e Contas recorrentes. O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
+- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos e Previsões. 🟡 Desde 2/dez/2026 (Moises), o módulo **Suprimentos** tem Compras › Pedidos de compra e Contratos › Contas recorrentes; os endereços das páginas não mudaram (PR #164, em revisão). O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
 - **Visão geral de Contas a pagar**, a página que abre primeiro. No topo ficam quatro números:
   - quanto há a pagar nos próximos 7 dias;
   - quanto venceu sem pagamento;
@@ -248,7 +248,7 @@ Conta recorrente é a que se repete todo mês. Ela fica cadastrada uma vez e gan
 
 **Como fica no PR #96:**
 
-1. Em Financeiro › Contas a pagar › Contas recorrentes, clique em **Nova conta** e escolha um de três tipos:
+1. Em Suprimentos › Contratos › Contas recorrentes (antes em Financeiro › Contas a pagar; mudado pelo Moises em 2/dez/2026), clique em **Nova conta** e escolha um de três tipos:
    - **Assinatura:** valor por mês ou por período;
    - **Contrato de serviço:** valor total;
    - **Conta de consumo:** concessionária, número da instalação (como está na fatura), **média esperada por mês** (o valor médio da fatura, não um máximo; Moises, 20/nov/2026), teto no ano e dia do vencimento. No PR #97 (juntado), o dia passa a ser opcional, com o aviso "Na conta de consumo, a fatura que chega preenche e atualiza o dia"; mudar o dia não abre versão nova da conta.
@@ -335,7 +335,7 @@ O que não bate vira **exceção**: o pedido só segue com justificativa. Na tel
 
 **O que você não pode fazer:** enviar uma nota com divergência sem justificativa, nem uma nota com dúvida entre contratos sem escolher o contrato.
 
-> ⏳ Depende de teste: a nota também pode casar com um **pedido de compra aprovado** (por exemplo, "Pedido de compra 4.512 · saldo R$ 6.400,00, fica R$ 2.560,00"). Nota parcial abate do saldo e o pedido continua aberto. Isso só vale na primeira etapa se a consulta de pedidos de compra do Sienge (GET /purchase-orders) funcionar no teste; senão, entra só com o módulo de Compras.
+> ✅ A nota também casa com um **pedido de compra aprovado** do nosso sistema, não do Sienge (PR #163, 2/dez/2026): o número do pedido escrito na nota põe o pedido em primeiro, e a nota parcial abate do saldo. Ver [Pedido de compra › A nota que acha o pedido sozinha](../suprimentos/pedido-de-compra.md#a-nota-que-acha-o-pedido-sozinha). 🟡 A caixa de notas recebidas ainda não tem tela; quando tiver, a mesma procura vale para ela.
 
 > 🟡 Proposta ainda não decidida pelo Moises: receber notas pelo **WhatsApp**. O WhatsApp só recebe a nota; o sistema responde com um resumo e um link, e o envio é feito no aplicativo, com login. Só números cadastrados seriam aceitos, e PDF sem XML ganharia o selo "conferência manual".
 
@@ -445,7 +445,7 @@ O título tem uma **Conversa**: uma linha do tempo com o lançamento, as aprova�
 
 🟡 Propostas do desenho, ainda sem confirmação do Moises: perguntar não tira o pedido da sua vez nem para o relógio do SLA; as mensagens não se apagam e a edição fica registrada; a recusa entra na conversa.
 
-🔜 **Futuro:** medições, pedidos de compra e estoque entram nessa navegação quando chegarem os módulos de obra e suprimentos. Depois, um agente poderá trazer um relatório e uma recomendação para cada título.
+🔜 **Futuro:** medições e estoque entram nessa navegação (o pedido de compra já existe: ver [Pedido de compra](../suprimentos/pedido-de-compra.md)) quando chegarem os módulos de obra e suprimentos. Depois, um agente poderá trazer um relatório e uma recomendação para cada título.
 
 **O que o sistema confere:** quem lançou não aprova o próprio pedido; o pedido com multa ou juros pede também a aprovação específica.
 

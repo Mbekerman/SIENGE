@@ -2,7 +2,7 @@
 
 [← Sumário](../README.md)
 
-> ✅ Banco no PR #159, juntado em 2/dez/2026. ⏳ Telas na parte 4. Esta página descreve as regras que o banco já segue (parte 1 de 5).
+> ✅ No sistema: as cinco partes juntadas em 2/dez/2026 (PRs #159 a #163). Falta a tela das alçadas do pedido.
 
 ## Para que serve
 
@@ -23,7 +23,7 @@ Ele roda só no ERP BKM: o pedido não vai para o Sienge.
 
 ✅ Decidido (Moises, 2/dez/2026): o pedido aprovado vira previsão no fluxo de caixa e PRV no Sienge.
 
-✅ Parte 2, no sistema (PR #160, juntado em 2/dez/2026; ⏳ sem tela ainda): o pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
+✅ Parte 2, no sistema (PR #160, juntado em 2/dez/2026; ⏳ a tela das alçadas ainda não existe, ver "As telas"): o pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
 
 - ✅ A regra vale por **divisão do centro**, em qualquer nível. Também pode valer para o centro inteiro ou para todos os centros. Ela pode valer para todas as naturezas ou só para uma natureza, e nesse caso vale também para as naturezas abaixo dela (Moises, 2/dez/2026).
 - Cada regra tem faixas de valor. Cada faixa diz:
@@ -69,7 +69,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 
 ## O título do pedido
 
-✅ Parte 3, no sistema (PR #161, juntado em 2/dez/2026; ⏳ sem tela ainda).
+✅ Parte 3, no sistema (PR #161, juntado em 2/dez/2026; telas na parte 4, PR #162).
 
 - ✅ O título do pedido puxa do pedido o fornecedor, a empresa, o rateio, a forma de pagamento e as parcelas, e mostra quanto já foi lançado e o saldo (Moises, 2/dez/2026). Um pedido pode ter vários títulos, e cada um desconta do saldo.
 - ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
@@ -93,10 +93,50 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - 🟡 Tolerância da nota acima do pedido: começa em zero (proposta da equipe). É configuração de dinheiro, na regra da alçada: a AF ou a AD pedem a mudança.
 - ✅ O pedido conta no acumulado do mês pelas parcelas, e o título conta só o que passa delas (Moises, 2/dez/2026). Isso já acontece desde a parte 1: as previsões do pedido contam pelo saldo, e a nota do pedido consome essas previsões.
 
+## As telas
+
+✅ Parte 4, no sistema (PR #162, juntado em 2/dez/2026).
+
+**Financeiro › Contas a pagar › Pedidos de compra** lista os pedidos em quatro grupos: Em aprovação, Recusados, Aprovados (com o saldo que falta lançar) e Encerrados e cancelados (escondidos, aparecem pelo quadro de cima). O pedido alterado depois de aprovado mostra o selo **Alterado**.
+
+![Pedidos de compra](../imagens/suprimentos/pedidos.png)
+
+**Novo pedido** abre a janela com a empresa, o fornecedor, a descrição, a data, os itens (descrição, unidade, quantidade e preço; o valor de cada um e o total se calculam), as parcelas, onde entra e como paga. "Adicionar parcela" põe a próxima 30 dias depois da última e "Dividir igual" reparte o total. As parcelas precisam somar o total para enviar. Sem a forma de pagamento, a tela avisa que as notas do pedido não ficam dispensadas.
+
+![Novo pedido](../imagens/suprimentos/novo-pedido.png)
+
+Clicar no pedido abre a ficha: valor, lançado em notas, saldo, como paga, itens, parcelas, onde entra, quem aprova (com o voto de cada vaga e se a alçada dispensa as notas) e as notas já lançadas. Os botões:
+
+- **Lançar nota deste pedido** abre o Lançar título já com a empresa, o fornecedor, o rateio, a forma de pagamento do pedido e as previsões dele marcadas. No alto, a faixa diz o número, o saldo e se a nota fica dispensada.
+- **Alterar** reabre a janela. 🟡 Altera o master ou quem lança em todas as linhas do rateio do pedido, a mesma regra das contas recorrentes (escolha da equipe). Ver "O que muda depois de aprovado".
+- **Encerrar** (com nota lançada) ou **Cancelar pedido** (sem nota): pede confirmação, tira as previsões em aberto do fluxo de caixa e não se desfaz.
+
+![Nota do pedido](../imagens/suprimentos/nota-do-pedido.png)
+
+O pedido em aprovação aparece em **Para aprovar** com o tipo "Pedido de compra", uma linha por pedido. A nota dispensada aparece lá como **Ateste**, só para quem atesta: o botão é "Atestar o recebimento", e a ficha explica que o título veio do pedido aprovado. Pedido e ateste não entram em "Vencem esta semana" nem em "Vencidos".
+
+![Ateste do recebimento](../imagens/suprimentos/ateste.png)
+
+🟡 A tela das **alçadas do pedido** (as regras por divisão e natureza, com as faixas e a dispensa) ainda não existe, como a das alçadas do título. Até lá, a regra é gravada no banco a pedido da AF ou da AD, com o ok do master.
+
+## A nota que acha o pedido sozinha
+
+✅ Parte 5, no sistema (PR #163, juntado em 2/dez/2026).
+
+Ao subir a nota no **Lançar título**, o sistema procura o número do pedido escrito nela: no campo do pedido da NF-e ou, no texto da nota, "Pedido BKM nº 11", "Pedido 11", "Nº do pedido 11" e parecidos. Achando, o pedido aparece em primeiro lugar em "De onde vem esta nota?", com o motivo "número do pedido na nota", e já vem escolhido: a tela se preenche pelo pedido, como em "Lançar nota deste pedido", e a faixa diz o número, o saldo e se a nota fica dispensada.
+
+![Nota que achou o pedido](../imagens/suprimentos/nota-com-pedido.png)
+
+- Só entra o pedido **aprovado**, ativo e do **mesmo fornecedor** da nota. O número de um pedido de outro fornecedor não traz nada (a nota pode ter citado o pedido errado), nem quando o CNPJ da nota não está cadastrado. Só quando a leitura não achou o CNPJ de quem emitiu, o número sugere o pedido, com o aviso "fornecedor não lido", para conferir.
+- Sem o número na nota, os pedidos aprovados do fornecedor que ainda têm saldo aparecem na lista, como os contratos, para a pessoa escolher.
+- O pedido aparece uma vez só: as previsões dele não aparecem separadas, porque escolher o pedido já marca as previsões.
+- Escolher outro processo, ou "Nenhum destes", desliga o pedido da nota. A nota aberta por "Lançar nota deste pedido" continua presa àquele pedido.
+- É só sugestão: quem lança confere, e o banco decide de novo a ligação e a dispensa ao lançar.
+- 🟡 A caixa de notas recebidas (as notas que chegam sozinhas da Receita e da prefeitura) ainda não tem tela; quando tiver, a mesma procura vale para ela.
+
 ## O que vem depois
 
-1. Telas.
-2. A nota da caixa casada sozinha com o pedido pelo número.
+1. A tela das alçadas do pedido.
 
 Já decidido para essas partes (Moises, 2/dez/2026):
 

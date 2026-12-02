@@ -1,7 +1,7 @@
 // Leitura exata do XML da nota, sem IA. Formatos: NF-e (modelo 55, 4.00), NFS-e Nacional (ADN), NFS-e de São Paulo
 // (nota paulistana) e NFS-e ABRASF (a maioria das prefeituras). Um XML fora desses volta nulo e vai para a IA como
 // texto. O analisador é pequeno e não resolve entidades externas nem DTD (não há XXE: a DOCTYPE é recusada).
-import { type Leitura, type Parcela, data, limpar, numero, soDigitos } from './leitura.ts';
+import { type Leitura, type Parcela, data, limpar, numero, numeroPedido, pedidoDoCampo, soDigitos } from './leitura.ts';
 
 export interface No { nome: string; attrs: Record<string, string>; filhos: No[]; texto: string }
 
@@ -98,6 +98,9 @@ function nfe(raiz: No): Leitura {
     retencoes: { pis: numero(txt(ret, 'vRetPIS')), cofins: numero(txt(ret, 'vRetCOFINS')), csll: numero(txt(ret, 'vRetCSLL')),
                  irrf: numero(txt(ret, 'vIRRF')), inss: numero(txt(ret, 'vRetPrev')) },
     descricao: txt(ide, 'natOp'),
+    // o pedido: o xPed da compra ou dos itens; sem ele, o texto das informações complementares
+    pedido: [txt(inf, 'compra/xPed'), ...todos(inf, 'det/prod/xPed').map((n) => txt(n))].map(pedidoDoCampo).find(Boolean)
+      ?? numeroPedido(txt(inf, 'infAdic/infCpl')),
     parcelas,
     avisos,
   };
@@ -128,6 +131,7 @@ function nfseNacional(raiz: No): Leitura {
       pis: pcRetido ? numero(txt(fed, 'vPis')) : undefined, cofins: pcRetido ? numero(txt(fed, 'vCofins')) : undefined,
     },
     descricao: txt(dps, 'xDescServ'),
+    pedido: numeroPedido(txt(dps, 'xDescServ'), txt(dps, 'xInfComp')),
     avisos: ['Formato lido pelo leiaute nacional, ainda sem amostra real: confira os valores'],
   };
 }
@@ -149,6 +153,7 @@ function nfsePaulistana(raiz: No): Leitura {
     retencoes: { iss: issRetido ? v('ValorISS') : undefined, irrf: v('ValorIR'), inss: v('ValorINSS'), pis: v('ValorPIS'),
                  cofins: v('ValorCOFINS'), csll: v('ValorCSLL') },
     descricao: txt(nota, 'Discriminacao'),
+    pedido: numeroPedido(txt(nota, 'Discriminacao')),
   };
 }
 
@@ -174,5 +179,6 @@ function nfseAbrasf(raiz: No): Leitura {
     retencoes: { iss: issRetido ? (v('ValorIssRetido') ?? v('ValorIss') ?? numero(txt(inf, 'ValorIss'))) : undefined,
                  irrf: v('ValorIr'), inss: v('ValorInss'), pis: v('ValorPis'), cofins: v('ValorCofins'), csll: v('ValorCsll') },
     descricao: txt(serv, 'Discriminacao'),
+    pedido: numeroPedido(txt(serv, 'Discriminacao'), txt(inf, 'OutrasInformacoes')),
   };
 }
