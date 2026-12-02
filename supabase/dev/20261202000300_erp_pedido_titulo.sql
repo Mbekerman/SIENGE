@@ -1,9 +1,9 @@
 -- bkm_dev, 2/dez/2026: pedido de compra, parte 3, o título do pedido, o ateste de recebimento e a dispensa (migration
 -- 20261202000300). Colar inteiro no SQL Editor. Se algo falhar, dá erro e nada fica. O corpo é o da migration (a função
--- recriada confere antes que a versão no banco é a esperada). O script só se dá o papel dono da função nova (sem herdar,
+-- recriada confere antes que a versão no banco é a esperada). O script só se dá os papéis donos das funções novas (sem herdar,
 -- só set) durante a transação e o tira antes do commit.
 begin;
-grant erp_situacao to current_user with inherit false, set true;
+grant erp_situacao, erp_conferencia to current_user with inherit false, set true;
 
 -- Pedido de compra, parte 3: o título do pedido, o ateste de recebimento e a dispensa (plano aprovado pelo Moises em
 -- 2/12/2026, "Ok": "Títulos provenientes de pedidos de compras aprovados devem puxar todas informações dele. Quero poder
@@ -23,11 +23,12 @@ grant erp_situacao to current_user with inherit false, set true;
 --    - a foto da versão aprovada do pedido dispensa em todas as alçadas, e a regra de HOJE para cada linha do título
 --      também dispensa na mesma faixa (a reclassificação muda a natureza do pedido sem mudar a foto; revisão de
 --      segurança do #160);
---    - o saldo: as notas lançadas do pedido (e os títulos dele sem nota), mais esta, não passam do valor do pedido,
---      com a tolerância de erp.regra_alcada_pagamento.pedido_tolerancia_pct (começa em zero; configuração de dinheiro);
+--    - o saldo, por linha do rateio (S-154): em cada linha do pedido que o título usa, os títulos do pedido não
+--      cancelados, este incluído, não passam do que o pedido pôs nela, com a tolerância de
+--      erp.regra_alcada_pagamento.pedido_tolerancia_pct (começa em zero; configuração de dinheiro);
 --    - a nota tem o arquivo anexado;
 --    - a forma de pagamento de cada parcela é a aprovada no pedido (o mesmo PIX, a mesma TED, ou boleto e PIX copia e
---      cola quando o pedido diz "vem com cada cobrança");
+--      cola quando o pedido diz "vem com cada cobrança"); depois da dispensa, a forma só muda na revisão (S-153);
 --    - a conferência do recebedor não acusa nada (chave de outra pessoa, boleto ou copia e cola sem o fornecedor como
 --      recebedor, tomador diferente): a conferência do boleto e do PIX roda sempre, com ou sem dispensa;
 --    - o título não voltou de revisão (o reenvio segue as faixas).
@@ -95,7 +96,7 @@ comment on column erp.regra_alcada_pagamento.pedido_tolerancia_pct is
 -- Devolve o motivo de o título NÃO ser dispensado, ou nulo quando é. p_completo falso deixa de fora o que só existe no
 -- fim do lançamento (parcelas, forma, recebedor e o anexo); a decisão de verdade é com p_completo verdadeiro.
 create function erp._pedido_dispensa(t erp.titulos, p_completo boolean) returns text language plpgsql as $$
-declare c erp.compromissos; v_faixa numeric; v_bruto numeric; v_outros numeric; v_tol numeric; l record; g record;
+declare c erp.compromissos; v_faixa numeric; v_outros numeric; v_tol numeric; l record; g record;
 begin
   if t.compromisso_id is null or t.tipo <> 'fornecedor' or t.sentido <> 'pagar' then return 'Não é título de fornecedor de pedido'; end if;
   select * into c from erp.compromissos where id = t.compromisso_id;
@@ -124,10 +125,15 @@ begin
     return 'A aprovação do pedido não dispensa o título';
   end if;
   -- e a regra de hoje para cada linha do título também (a natureza pode ter sido reclassificada depois da foto)
-  select max(a.valor_faixa) into v_faixa from erp.pedido_alcadas a where a.compromisso_id = c.id and a.versao = c.aprovacao_versao;
   for l in select distinct tr.centro_custo_id, coalesce(tr.subdivisao_id, tr.divisao_id) as div, tr.natureza_id
              from erp.titulo_rateios tr where tr.titulo_id = t.id loop
     select * into g from erp._pedido_regra(l.centro_custo_id, l.div, l.natureza_id);
+    -- o valor que escolheu a faixa na alçada da mesma regra (sem ela, a regra mudou de escopo: o maior da foto)
+    v_faixa := coalesce((select a.valor_faixa from erp.pedido_alcadas a
+                          where a.compromisso_id = c.id and a.versao = c.aprovacao_versao and a.origem = 'pedido'
+                            and a.centro_custo_id is not distinct from g.centro_custo_id and a.divisao_id is not distinct from g.divisao_id
+                            and a.natureza_id is not distinct from g.natureza_id),
+                        (select max(a.valor_faixa) from erp.pedido_alcadas a where a.compromisso_id = c.id and a.versao = c.aprovacao_versao));
     if not g.achou or not coalesce((select a.dispensa_titulo from erp.alcadas_pedido a
                                      where a.centro_custo_id is not distinct from g.centro_custo_id
                                        and a.divisao_id is not distinct from g.divisao_id
@@ -137,15 +143,29 @@ begin
       return 'A regra de hoje não dispensa o título';
     end if;
   end loop;
-  -- o saldo do pedido, com a tolerância
-  v_bruto := coalesce((select d.valor_bruto from erp.documentos_fiscais d where d.id = t.documento_id), t.valor);
-  select coalesce(sum(d.valor_bruto), 0) into v_outros from erp.documentos_fiscais d
-   where d.compromisso_id = c.id and d.situacao = 'lancado' and d.id is distinct from t.documento_id;
-  v_outros := v_outros + coalesce((select sum(x.valor) from erp.titulos x
-                                    where x.compromisso_id = c.id and x.documento_id is null and x.tipo = 'fornecedor'
-                                      and x.situacao <> 'cancelado' and x.id <> t.id), 0);
+  -- o saldo do pedido por linha do rateio (S-154), com a tolerância: em cada linha do pedido que o título usa, o que os
+  -- títulos do pedido não cancelados (este incluído) põem nela não passa do que o pedido pôs nela
   v_tol := coalesce((select pedido_tolerancia_pct from erp.regra_alcada_pagamento), 0);
-  if v_outros + v_bruto > round(c.valor_total * (1 + v_tol / 100), 2) then return 'A nota passa do saldo do pedido'; end if;
+  for l in select cr.nucleo_economico_id, cr.centro_custo_id, cr.divisao_id, cr.subdivisao_id, cr.natureza_id, sum(cr.percentual) as pct
+             from erp.compromisso_rateios cr where cr.compromisso_id = c.id
+            group by 1, 2, 3, 4, 5 loop
+    if not exists (select 1 from erp.titulo_rateios tr where tr.titulo_id = t.id
+                    and tr.nucleo_economico_id is not distinct from l.nucleo_economico_id
+                    and tr.centro_custo_id is not distinct from l.centro_custo_id and tr.divisao_id is not distinct from l.divisao_id
+                    and tr.subdivisao_id is not distinct from l.subdivisao_id and tr.natureza_id = l.natureza_id) then
+      continue;
+    end if;
+    select coalesce(sum(coalesce(d.valor_bruto, x.valor) * tr.percentual / 100), 0) into v_outros
+      from erp.titulos x join erp.titulo_rateios tr on tr.titulo_id = x.id
+      left join erp.documentos_fiscais d on d.id = x.documento_id
+     where x.compromisso_id = c.id and x.tipo = 'fornecedor' and x.situacao <> 'cancelado'
+       and tr.nucleo_economico_id is not distinct from l.nucleo_economico_id
+       and tr.centro_custo_id is not distinct from l.centro_custo_id and tr.divisao_id is not distinct from l.divisao_id
+       and tr.subdivisao_id is not distinct from l.subdivisao_id and tr.natureza_id = l.natureza_id;
+    if round(v_outros, 2) > round(c.valor_total * l.pct / 100 * (1 + v_tol / 100), 2) then
+      return 'A nota passa do saldo do pedido';
+    end if;
+  end loop;
   if not p_completo then return null; end if;
   if t.documento_id is null or not exists (select 1 from erp.anexos x where x.documento_id = t.documento_id) then
     return 'A nota não tem o arquivo anexado';
@@ -262,6 +282,23 @@ create constraint trigger t_pedido_dispensa after update of rodada, situacao on 
   when (new.compromisso_id is not null and new.sentido = 'pagar' and new.tipo = 'fornecedor' and new.situacao = 'aberto')
   execute function erp.tg_pedido_dispensa();
 
+-- A forma de pagamento do título dispensado não muda depois da dispensa (S-153, revisão de segurança do #161): o
+-- gatilho de sempre deixa quem lançou trocar a forma até o primeiro voto da rodada, e aqui o único voto é o ateste. Só
+-- na revisão (o reenvio segue as faixas, porque a dispensa exige título sem revisão).
+create function erp.tg_parcela_dispensa() returns trigger language plpgsql as $$
+declare v_id uuid := case when tg_op = 'DELETE' then old.titulo_id else new.titulo_id end;
+begin
+  if exists (select 1 from erp.titulos t join erp.titulo_alcadas a on a.titulo_id = t.id and a.rodada = t.rodada
+               join erp.compromissos c on c.id = a.compromisso_id
+              where t.id = v_id and a.alcada_id is null and c.tipo = 'pedido')
+     and not erp.em_revisao(v_id) then
+    raise exception 'A forma de pagamento do título dispensado pelo pedido não muda (peça a revisão do título)';
+  end if;
+  return coalesce(new, old);
+end $$;
+create trigger t_parcela_dispensa before insert or update or delete on erp.parcela_pagamentos
+  for each row execute function erp.tg_parcela_dispensa();
+
 -- ---------------------------------------------------------------------------------------------
 -- 5. O que a tela do título puxa do pedido (só o que a pessoa já vê: invoker)
 -- ---------------------------------------------------------------------------------------------
@@ -296,22 +333,26 @@ language sql stable security invoker set search_path = pg_catalog, pg_temp as $$
 select pg_temp.fechar('erp._pedido_dispensa(erp.titulos, boolean)', false);
 select pg_temp.fechar('erp._alcada_faixas(erp.titulos)', false);
 select pg_temp.fechar('erp.tg_pedido_dispensa()', false);
+select pg_temp.fechar('erp.tg_parcela_dispensa()', false);
 select pg_temp.fechar('api.pedido_para_titulo(uuid)', true);
 -- a decisão grava a alçada do título: definer do erp_situacao, só o banco a chama (gatilho)
 revoke execute on function erp.tg_pedido_dispensa() from erp_sistema, erp_conferencia, erp_reclassificacao, erp_acesso, erp_config;
 alter function erp.tg_pedido_dispensa() security definer set search_path = erp, pg_catalog, pg_temp;
 select pg_temp.dono('erp.tg_pedido_dispensa()', 'erp_situacao');
+-- a trava da forma lê o título, a alçada e o pedido sem o RLS de quem grava (que podia não enxergar o pedido)
+alter function erp.tg_parcela_dispensa() security definer set search_path = erp, pg_catalog, pg_temp;
+select pg_temp.dono('erp.tg_parcela_dispensa()', 'erp_conferencia');
 
 -- conferência antes do commit
 do $$ begin
-  if has_schema_privilege('erp_situacao', 'erp', 'create') then raise exception 'Conferência: create no esquema sobrou'; end if;
+  if has_schema_privilege('erp_situacao', 'erp', 'create') or has_schema_privilege('erp_conferencia', 'erp', 'create') then raise exception 'Conferência: create no esquema sobrou'; end if;
   if (select pg_get_userbyid(proowner) from pg_proc where oid = 'erp.tg_pedido_dispensa()'::regprocedure) <> 'erp_situacao'
      or not (select prosecdef from pg_proc where oid = 'erp.tg_pedido_dispensa()'::regprocedure) then
     raise exception 'Conferência: dono da decisão'; end if;
   if not exists (select 1 from pg_trigger where tgname = 't_pedido_dispensa' and tgrelid = 'erp.titulos'::regclass and tgdeferrable) then
     raise exception 'Conferência: gatilho da dispensa'; end if;
 end $$;
-revoke erp_situacao from current_user;
+revoke erp_situacao, erp_conferencia from current_user;
 commit;
 
 -- Depois do commit (todas devem dar true)

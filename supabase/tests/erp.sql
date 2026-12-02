@@ -11732,6 +11732,10 @@ select pg_temp.ok((select count(*) = 1 and bool_and(compromisso_id = '6b000000-0
 select pg_temp.ok(not erp.titulo_aprovado(:'tp1'), 'título do pedido: sem o ateste, não vai ao Sienge');
 select pg_temp.volta();
 select pg_temp.como(:'gestor');
+select pg_temp.erro_igual(format($$update erp.parcela_pagamentos set pix_tipo = 'email', pix_chave = 'outro@example.com' where titulo_id = %L$$, :'tp1'),
+  'A forma de pagamento do título dispensado pelo pedido não muda (peça a revisão do título)',
+  'título do pedido: depois da dispensa, quem lançou não troca a chave PIX (S-153)');
+select pg_temp.como(:'gestor');
 select pg_temp.erro_igual(format($$select erp.decidir_titulo(%L, true)$$, :'tp1'),
   'Quem lançou não aprova o próprio lançamento', 'título do pedido: quem lançou não atesta o recebimento');
 select pg_temp.como(:'contador');
@@ -11779,6 +11783,36 @@ select pg_temp.ok(erp._pedido_dispensa((select t from erp.titulos t where id = :
   'título do pedido: a regra de hoje também tem de dispensar');
 update erp.alcadas_pedido set dispensa_titulo = true where id = '8a000000-0000-0000-0000-000000000011';
 select pg_temp.volta();
+-- o saldo é por linha do rateio (S-154): o pedido com 99% numa natureza e 1% noutra não dispensa um título todo na de 1%
+select pg_temp.sis();
+insert into erp.alcadas_pedido (centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values (:'cc_mkt', pg_temp.nat('05.01.03'), null, array['P:' || :'diretor2'], true);
+select pg_temp.volta();
+select pg_temp.como(:'analista');
+insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, numero, descricao, inicio, valor_total)
+values ('6b000000-0000-0000-0000-0000000000e2', :'spe', 'pedido', '10000000-0000-0000-0000-000000000008', 'x', 'Teste do saldo por linha', '2026-09-01', 1000);
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6b000000-0000-0000-0000-0000000000e2', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 99),
+       ('6b000000-0000-0000-0000-0000000000e2', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.03'), 1);
+insert into erp.pedido_itens (compromisso_id, ordem, descricao, unidade, quantidade, preco_unitario)
+values ('6b000000-0000-0000-0000-0000000000e2', 1, 'Item', 'un', 1, 1000);
+insert into erp.pedido_parcelas (compromisso_id, numero, data_prevista, valor) values ('6b000000-0000-0000-0000-0000000000e2', 1, '2026-11-20', 1000);
+insert into erp.compromisso_pagamentos (compromisso_id, modo, pix_tipo, pix_chave)
+values ('6b000000-0000-0000-0000-0000000000e2', 'pix', 'cpf_cnpj', '88888888000188');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'diretor');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000e2', true) = 'aprovado', 'título do pedido: o segundo pedido aprovado pelo master');
+select (api.registrar_anexo('NF P6.pdf', 'application/pdf', 1000, repeat('8', 64))->>'id') as anx6 \gset
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'P-6', 'valor', 100, 'anexos', jsonb_build_array(:'anx6'),
+  'compromisso', '6b000000-0000-0000-0000-0000000000e2',
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.03'), 'percentual', 100)))
+  from nota_ped)) as tp6 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(compromisso_id is null) from erp.titulo_alcadas where titulo_id = :'tp6')
+                  and erp._pedido_dispensa((select t from erp.titulos t where id = :'tp6'), true) = 'A nota passa do saldo do pedido',
+  'título do pedido: o saldo é por linha do rateio, e a linha de 1% não comporta o título (S-154)');
+select pg_temp.volta();
 -- quem pediu lança o título (1.100 com a tolerância de 10%): atesta o gestor do centro
 select pg_temp.como(:'analista');
 select (api.registrar_anexo('NF P5.pdf', 'application/pdf', 1000, repeat('9', 64))->>'id') as anx5 \gset
@@ -11799,6 +11833,7 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'erp.tg_pedido_dis
                   and not has_function_privilege('authenticated', 'erp._pedido_dispensa(erp.titulos,boolean)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp._alcada_faixas(erp.titulos)', 'EXECUTE')
                   and not has_function_privilege('erp_config', 'erp.tg_pedido_dispensa()', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp.tg_parcela_dispensa()', 'EXECUTE')
                   and has_function_privilege('authenticated', 'api.pedido_para_titulo(uuid)', 'EXECUTE')
                   and (select pg_get_userbyid(proowner) = 'erp_situacao' and prosecdef from pg_proc where oid = 'erp.tg_pedido_dispensa()'::regprocedure),
   'título do pedido: a decisão é do banco, fora da API');

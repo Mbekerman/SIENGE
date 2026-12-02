@@ -75,7 +75,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
   - é o mesmo fornecedor do pedido;
   - toda linha do rateio do título está no rateio do pedido (mesmo núcleo, centro, divisão e natureza) e nenhuma linha fica sem centro;
-  - a nota não passa do saldo do pedido;
+  - a nota não passa do saldo do pedido, em cada linha do rateio;
   - a nota tem o arquivo anexado;
   - a forma de pagamento é a aprovada no pedido;
   - a conferência do boleto e do PIX não acusa nada (ela roda sempre, com ou sem dispensa);
@@ -89,6 +89,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
   - 🟡 Quem confirma (escolha da equipe): quem lançou o pedido. Se foi essa pessoa que lançou o título, confirma o gestor do centro.
   - Recusar o recebimento exige motivo e cancela o título, como qualquer recusa de título (Moises, 14/nov/2026). Quem atesta também pode pedir revisão em vez de recusar.
   - Sem ninguém que possa confirmar, vai ao master, com o aviso.
+  - Depois da dispensa, a forma de pagamento do título não muda, a não ser na revisão (e o título revisado segue as faixas).
 - 🟡 Tolerância da nota acima do pedido: começa em zero (proposta da equipe). É configuração de dinheiro, na regra da alçada: a AF ou a AD pedem a mudança.
 - ✅ O pedido conta no acumulado do mês pelas parcelas, e o título conta só o que passa delas (Moises, 2/dez/2026). Isso já acontece desde a parte 1: as previsões do pedido contam pelo saldo, e a nota do pedido consome essas previsões.
 
