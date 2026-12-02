@@ -23,7 +23,24 @@ Ele roda só no ERP BKM: o pedido não vai para o Sienge.
 
 ✅ Decidido (Moises, 2/dez/2026): o pedido aprovado vira previsão no fluxo de caixa e PRV no Sienge.
 
-🟡 Provisório (escolha da equipe para a parte 1, até a parte 2): por enquanto o pedido passa pela mesma aprovação do cadastro de contrato: o **gestor de cada centro** do rateio e a **AF ou a AD**. Quem lançou ou alterou o pedido não aprova; o master aprova tudo de uma vez. As regras por divisão e natureza, com aprovadores escolhidos pelo nome, chegam na parte 2.
+🟡 Parte 2, ainda não juntada: o pedido passa pelas **alçadas do pedido**. Elas são configuração de dinheiro: a AF ou a AD pedem a mudança, quem aprova o pedido de mudança é escolhido só pelo master, e o master muda direto (Moises, 15/nov/2026).
+
+- ✅ A regra vale por **divisão do centro**, em qualquer nível. Também pode valer para o centro inteiro ou para todos os centros. Ela pode valer para todas as naturezas ou só para uma natureza, e nesse caso vale também para as naturezas abaixo dela (Moises, 2/dez/2026).
+- Cada regra tem faixas de valor. Cada faixa diz:
+  - quem aprova: um papel (gestor da área, diretor da área, AF, AO, AD) ou uma **pessoa pelo nome**;
+  - se a aprovação é em sequência ou em paralelo;
+  - se o **título** que vier do pedido aprovado nela **fica dispensado** de nova aprovação. As condições da dispensa entram na parte 3.
+- 🟡 Qual regra vale (proposta da equipe): para cada linha do rateio, vale a regra mais próxima. O sistema sobe da divisão da linha até o centro e, de lá, às regras gerais. Em cada nível, a regra da natureza vem antes da regra de todas as naturezas.
+- 🟡 Sem nenhuma regra do pedido, valem as faixas de aprovação do título de hoje, sem dispensa (proposta da equipe).
+- ✅ Se o pedido cai em mais de uma regra, cada uma aprova a sua parte, e o pedido só fica aprovado quando todas aprovarem. Assim vence sempre a mais exigente.
+- ✅ Contra o fracionamento, a faixa é escolhida pelo maior destes dois valores: o valor inteiro do pedido, ou a soma dos pedidos ativos do mesmo fornecedor na mesma divisão nos últimos 30 dias.
+- ✅ Linha sem centro: aprovam AF e AO, ou a AD sozinha, como no título (Moises, 18/nov/2026).
+- ✅ Pedido com natureza do PJ: só o master ou um designado aprova (Moises, 18/nov/2026), e esse pedido nunca dispensa o título (Moises, 2/dez/2026).
+- ✅ A regra usada fica **gravada no pedido** quando ele fica completo. Mudar a regra depois não mexe no pedido já lançado. Uma versão nova do pedido usa a regra do dia.
+- ✅ Quem lançou ou alterou o pedido não aprova (Moises, 7/nov/2026). O master aprova tudo de uma vez (Moises, 14/nov/2026). Cada pessoa aprova uma vaga por alçada.
+- 🟡 Recusar exige motivo e vale para a versão inteira, e o pedido só volta à aprovação depois de alterado (como no contrato; escolha da equipe).
+- ✅ Vaga sem ninguém que possa aprovar: o pedido vai ao master, com o aviso do motivo (Moises, 15/nov/2026).
+- Toda mudança nas regras gera aviso.
 
 Só se aprova o pedido completo: itens e parcelas somando o valor e o rateio em 100%.
 

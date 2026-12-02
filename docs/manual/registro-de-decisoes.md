@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 2/dez/2026 | Pedido de compra, alçadas: regras por divisão (qualquer nível) e natureza, aprovadores pelo nome, marca de título dispensado por faixa, regra gravada no pedido, a mais exigente vence, janela de 30 dias por fornecedor contra o fracionamento | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra: o aprovado vira previsão no fluxo de caixa e PRV no Sienge; aumentar o valor, trocar o fornecedor ou o rateio volta à aprovação; diminuir ou mudar datas, não | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 1/dez/2026 | Nova empresa pela tela: master, AF e AD criam na hora; o master é avisado | [Empresas e empreendimentos](cadastros/empresas-e-empreendimentos.md) |
 | 1/dez/2026 | O certificado A1 de cada empresa entra pela tela Empresas; enviam e trocam o master, AF e AD; o arquivo e a senha só vão ao cofre do Google | [Empresas](cadastros/empresas-e-empreendimentos.md#tarefa-enviar-ou-trocar-o-certificado-digital-a1-da-empresa) |

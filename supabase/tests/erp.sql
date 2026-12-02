@@ -1424,7 +1424,7 @@ select pg_temp.ok(not exists (
                                'regra_adiantamento','regra_alcada_pagamento','regras_ajuste','contas_bancarias',
                                'codigos_externos','aprovadores_config','regras_mudanca_config','mudancas_config',
                                'mudanca_config_votos','usuarios','auditoria','regras_notificacao','tipos_evento',
-                               'sienge_centros','sienge_contas','sienge_parametros')
+                               'sienge_centros','sienge_contas','sienge_parametros','alcadas_pedido')
              and (cmd = 'ALL' or (cmd = 'SELECT' and tablename in ('usuarios','auditoria'))))
     and not (policyname = 'eventos_grava' and tablename = 'eventos' and cmd = 'INSERT' and roles = '{erp_eventos}')
     -- a distribuição das notificações: lê quem recebe, grava só o sino e a fila
@@ -11357,13 +11357,14 @@ rollback to savepoint sp_soma;
 set constraints all immediate;
 set constraints all deferred;
 
--- aprovação: o rito do cadastro (gestor do centro + AF ou AD), só com o pedido completo
+-- aprovação: sem regra do pedido, as faixas de pagamento (aqui a geral: gestor da área e AF, em sequência), só com o
+-- pedido completo (parte 2)
 select pg_temp.erro_igual($$select erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true)$$,
-  'Quem lançou ou alterou o contrato não aprova', 'pedido: quem lançou não aprova');
+  'Quem lançou ou alterou o pedido não aprova', 'pedido: quem lançou não aprova');
 select pg_temp.como(:'gestor');
 select pg_temp.erro_igual($$select erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a2', true)$$,
   'O pedido ainda não pode ser aprovado: O pedido não tem itens', 'pedido: incompleto não se aprova');
-select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'pendente', 'pedido: o gestor do centro aprova a vaga dele');
+select pg_temp.ok(erp.decidir_compromisso('6a000000-0000-0000-0000-0000000000a1', true) = 'pendente', 'pedido: o gestor da área aprova a vaga dele');
 select pg_temp.sis();
 select pg_temp.ok(not exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1'),
   'pedido: antes da aprovação completa não há previsão');
@@ -11498,6 +11499,190 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_sincr
                   and not has_function_privilege('authenticated', 'erp._pedido_falta(uuid)', 'EXECUTE')
                   and not has_table_privilege('authenticated', 'erp.pedido_aprovados', 'INSERT,UPDATE,DELETE'),
   'pedido: as funções internas e a aprovação concluída ficam fora da API');
+rollback;
+
+\echo '# pedido de compra, parte 2: alçadas do pedido por divisão e natureza (Moises, 2/12/2026)'
+begin;
+select pg_temp.sis();
+insert into erp.centro_aprovadores values (:'cc_mkt', :'gestor') on conflict do nothing;
+insert into erp.listas_financeiro (lista, user_id) values ('AF', :'contador') on conflict do nothing;
+select pg_temp.volta();
+create function pg_temp.ped(p_id uuid, p_valor numeric, p_nat text, p_pessoa uuid, p_emp uuid, p_ne uuid, p_cc uuid) returns void
+language plpgsql as $f$
+begin
+  insert into erp.compromissos (id, empresa_id, tipo, pessoa_id, numero, descricao, inicio, valor_total)
+  values (p_id, p_emp, 'pedido', p_pessoa, 'x', 'Teste da alçada', '2026-09-01', p_valor);
+  insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+  values (p_id, p_ne, p_cc, pg_temp.nat(p_nat), 100);
+  insert into erp.pedido_itens (compromisso_id, ordem, descricao, unidade, quantidade, preco_unitario) values (p_id, 1, 'Item', 'un', 1, p_valor);
+  insert into erp.pedido_parcelas (compromisso_id, numero, data_prevista, valor) values (p_id, 1, '2026-09-10', p_valor);
+end $f$;
+
+-- a configuração: só o master grava direto; vaga inválida é recusada; toda mudança vira evento de alçada
+select pg_temp.como(:'analista');
+select pg_temp.falha(format($$insert into erp.alcadas_pedido (centro_custo_id, fases) values (%L, '{AF}')$$, :'cc_mkt'),
+  'alçada do pedido: o analista não configura');
+select pg_temp.como(:'diretor');
+select pg_temp.erro_igual(format($$insert into erp.alcadas_pedido (centro_custo_id, fases) values (%L, '{XYZ}')$$, :'cc_mkt'),
+  'Vaga de aprovação inválida: XYZ (use AREA, DIRETOR_AREA, AF, AO, AO_CENTRO, AD ou P: e o usuário)', 'alçada do pedido: vaga inválida é recusada');
+insert into erp.alcadas_pedido (id, centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values ('8a000000-0000-0000-0000-000000000001', :'cc_mkt', pg_temp.nat('05.01.04'), 2000, array['P:' || :'diretor2'], true),
+       ('8a000000-0000-0000-0000-000000000002', :'cc_mkt', pg_temp.nat('05.01.04'), null, '{AREA,AF}', false);
+update erp.alcadas_pedido set paralelo = true where id = '8a000000-0000-0000-0000-000000000002';
+select pg_temp.sis();
+select pg_temp.ok((select count(*) >= 2 from erp.eventos where tipo = 'alcada_alterada' and tabela = 'alcadas_pedido'),
+  'alçada do pedido: a mudança vira evento de alçada');
+select pg_temp.volta();
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.pedir_mudanca_config('alcadas_pedido', 'alterar', jsonb_build_object('id', '8a000000-0000-0000-0000-000000000001', 'ate', 3000),
+                                           'subir a faixa') is not null
+                  and (select ate = 2000 from erp.alcadas_pedido where id = '8a000000-0000-0000-0000-000000000001'),
+  'alçada do pedido: a AF pede a mudança e ela espera aprovação');
+
+-- qual regra vale: a do nível mais próximo; no nível, a da natureza antes da de todas
+select pg_temp.sis();
+savepoint sp_regra;
+insert into erp.divisoes (id, centro_custo_id, nome) values ('8b000000-0000-0000-0000-000000000001', :'cc_mkt', 'Feiras do pedido');
+insert into erp.divisoes (id, centro_custo_id, nome, mae_id)
+values ('8b000000-0000-0000-0000-000000000002', :'cc_mkt', 'Feira de março', '8b000000-0000-0000-0000-000000000001');
+insert into erp.alcadas_pedido (centro_custo_id, divisao_id, fases) values (:'cc_mkt', '8b000000-0000-0000-0000-000000000001', '{AD}');
+insert into erp.alcadas_pedido (fases) values ('{AF}');
+select pg_temp.ok((select divisao_id = '8b000000-0000-0000-0000-000000000001' and natureza_id is null
+                     from erp._pedido_regra(:'cc_mkt', '8b000000-0000-0000-0000-000000000002', pg_temp.nat('05.01.04'))),
+  'alçada do pedido: o subnível herda a regra da divisão de cima, que vence a do centro');
+select pg_temp.ok((select centro_custo_id = :'cc_mkt' and divisao_id is null and natureza_id = pg_temp.nat('05.01.04')
+                     from erp._pedido_regra(:'cc_mkt', null, pg_temp.nat('05.01.04'))),
+  'alçada do pedido: no centro, a regra da natureza');
+select pg_temp.ok((select achou and centro_custo_id is null from erp._pedido_regra(:'cc_mkt', null, pg_temp.nat('05.01.03'))),
+  'alçada do pedido: sem regra no centro para a natureza, valem as gerais');
+rollback to savepoint sp_regra;
+select pg_temp.sis();
+select pg_temp.ok((select not achou from erp._pedido_regra(:'cc_mkt', null, pg_temp.nat('05.01.03'))),
+  'alçada do pedido: sem regra em nenhum nível, nada (valem as faixas de pagamento)');
+select pg_temp.volta();
+
+-- o pedido na faixa com aprovador pelo nome e título dispensado
+select pg_temp.como(:'analista');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d1', 1000, '05.01.04', '10000000-0000-0000-0000-000000000008', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select count(*) = 1 and bool_and(origem = 'pedido' and faixa_id = '8a000000-0000-0000-0000-000000000001'
+                                                    and fases = array['P:' || :'diretor2'] and dispensa_titulo and valor_faixa = 1000)
+                     from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d1'),
+  'alçada do pedido: a foto da faixa fica no pedido, com a marca da dispensa');
+select pg_temp.erro_igual($$insert into erp.pedido_votos (alcada_id, compromisso_id, versao, fase, lista, aprovado, por)
+                            select id, compromisso_id, versao, 1, 'AF', true, por from erp.pedido_alcadas, (select erp.eu() por) e
+                             where compromisso_id = '6b000000-0000-0000-0000-0000000000d1'$$,
+  'O pedido só se aprova por erp.decidir_compromisso', 'alçada do pedido: o voto não se grava direto');
+select pg_temp.como(:'gestor');
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d1', true)$$,
+  'Você não tem vaga a aprovar neste pedido agora', 'alçada do pedido: quem não tem a vaga não aprova');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d1', true) = 'aprovado',
+  'alçada do pedido: o aprovador pelo nome aprova');
+select pg_temp.sis();
+select pg_temp.ok(erp.compromisso_aprovado('6b000000-0000-0000-0000-0000000000d1') and (select count(*) = 1 from erp.previsoes where compromisso_id = '6b000000-0000-0000-0000-0000000000d1' and situacao = 'aberta'
+                     and erp.previsao_aprovada(id)),
+  'alçada do pedido: aprovado, nasce a previsão');
+-- mudar a regra depois não mexe na foto
+update erp.alcadas_pedido set fases = '{AD}' where id = '8a000000-0000-0000-0000-000000000001';
+select pg_temp.ok((select fases = array['P:' || :'diretor2'] from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d1'),
+  'alçada do pedido: mudar a regra não mexe no pedido já lançado');
+update erp.alcadas_pedido set fases = array['P:' || :'diretor2'] where id = '8a000000-0000-0000-0000-000000000001';
+select pg_temp.volta();
+
+-- contra o fracionamento: o mesmo fornecedor no mesmo escopo em 30 dias soma, e a faixa sobe
+select pg_temp.como(:'analista');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d2', 1500, '05.01.04', '10000000-0000-0000-0000-000000000008', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select faixa_id = '8a000000-0000-0000-0000-000000000002' and valor_faixa = 2500 and cardinality(pedidos) = 2
+                          and not dispensa_titulo and paralelo
+                     from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d2'),
+  'alçada do pedido: dois pedidos do fornecedor em 30 dias somam e caem na faixa de cima, sem dispensa');
+-- em paralelo: a AF antes do gestor
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d2', true) = 'pendente', 'alçada do pedido: em paralelo, a AF aprova primeiro');
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d2', true)$$,
+  'Você não tem vaga a aprovar neste pedido agora', 'alçada do pedido: uma vaga por pessoa na alçada');
+select pg_temp.como(:'gestor');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d2', true) = 'aprovado', 'alçada do pedido: o gestor completa');
+-- o pedido encerrado continua na soma dos 30 dias
+select pg_temp.como(:'analista');
+update erp.compromissos set situacao = 'encerrado' where id = '6b000000-0000-0000-0000-0000000000d1';
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d6', 100, '05.01.04', '10000000-0000-0000-0000-000000000008', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select valor_faixa = 2600 and cardinality(pedidos) = 3 from erp.pedido_alcadas
+                    where compromisso_id = '6b000000-0000-0000-0000-0000000000d6'),
+  'alçada do pedido: o pedido encerrado do fornecedor continua na soma dos 30 dias');
+
+-- recusa: exige justificativa e vale para a versão inteira
+select pg_temp.como(:'analista');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d3', 100, '05.01.04', '10000000-0000-0000-0000-000000000001', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'diretor2');
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d3', false)$$,
+  'Recusar exige justificativa', 'alçada do pedido: recusar exige justificativa');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d3', false, 'caro') = 'recusado', 'alçada do pedido: recusa');
+select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d3', true)$$,
+  'O pedido foi recusado; mude o pedido para pedir a aprovação de novo', 'alçada do pedido: recusado não se aprova');
+-- aumentar o valor: versão nova, alçada nova
+select pg_temp.como(:'analista');
+update erp.compromissos set valor_total = 200 where id = '6b000000-0000-0000-0000-0000000000d3';
+update erp.pedido_itens set preco_unitario = 200 where compromisso_id = '6b000000-0000-0000-0000-0000000000d3';
+update erp.pedido_parcelas set valor = 200 where compromisso_id = '6b000000-0000-0000-0000-0000000000d3';
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d3', true) = 'aprovado'
+                  and (select count(distinct versao) = 2 from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d3'),
+  'alçada do pedido: a versão nova tem alçada própria e se aprova');
+
+-- duas regras no mesmo pedido: as duas aprovam (sem regra para 05.01.01, as faixas de pagamento)
+select pg_temp.como(:'analista');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d4', 1000, '05.01.04', '10000000-0000-0000-0000-000000000002', :'spe', :'ne_vm', :'cc_mkt');
+update erp.compromisso_rateios set percentual = 50 where compromisso_id = '6b000000-0000-0000-0000-0000000000d4';
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6b000000-0000-0000-0000-0000000000d4', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.03'), 50);
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select array_agg(origem order by origem) = '{pagamento,pedido}' and sum(valor_parte) = 1000
+                     from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d4'),
+  'alçada do pedido: cada regra é uma alçada; sem regra do pedido, a faixa de pagamento');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d4', true) = 'pendente', 'alçada do pedido: uma alçada aprovada não basta');
+select pg_temp.como(:'gestor');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d4', true) = 'pendente', 'alçada do pedido: o gestor na faixa de pagamento');
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d4', true) = 'aprovado', 'alçada do pedido: todas aprovadas, o pedido aprova');
+
+-- o master aprova tudo de uma vez
+select pg_temp.como(:'analista');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000d5', 1000, '05.01.04', '10000000-0000-0000-0000-000000000003', :'spe', :'ne_vm', :'cc_mkt');
+update erp.compromisso_rateios set percentual = 50 where compromisso_id = '6b000000-0000-0000-0000-0000000000d5';
+insert into erp.compromisso_rateios (compromisso_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('6b000000-0000-0000-0000-0000000000d5', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.03'), 50);
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'diretor');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d5', true) = 'aprovado', 'alçada do pedido: o master aprova tudo de uma vez');
+
+-- o rito do contrato não vale para o pedido, e a foto não se muda
+select pg_temp.sis();
+select pg_temp.erro_igual($$insert into erp.compromisso_aprovacoes (compromisso_id, versao, vaga, aprovado, por)
+                            values ('6b000000-0000-0000-0000-0000000000d5', 1, 'FIN', true, '00000000-0000-0000-0000-00000000000a')$$,
+  'O contrato só se aprova por erp.decidir_compromisso', 'alçada do pedido: o voto do contrato não se grava direto');
+set role erp_situacao;   -- nem pela função do contrato: o pedido não usa o rito do contrato
+select pg_temp.erro_igual($$insert into erp.compromisso_aprovacoes (compromisso_id, versao, vaga, aprovado, por)
+                            values ('6b000000-0000-0000-0000-0000000000d5', 1, 'FIN', true, '00000000-0000-0000-0000-00000000000a')$$,
+  'O pedido se aprova pelas alçadas do pedido, não pelo rito do contrato', 'alçada do pedido: o rito do contrato não vale');
+reset role;
+select pg_temp.erro_igual($$delete from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000d5'$$,
+  'A aprovação do pedido não se muda nem se apaga', 'alçada do pedido: a foto não se apaga');
+select pg_temp.volta();
+select pg_temp.como(null);
+select pg_temp.ok(not has_function_privilege('authenticated', 'erp._decidir_pedido(uuid,boolean,text)', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp._pedido_fixar_alcadas(uuid)', 'EXECUTE')
+                  and not has_function_privilege('erp_config', 'erp._decidir_pedido(uuid,boolean,text)', 'EXECUTE')
+                  and not has_function_privilege('authenticated', 'erp._pedido_regra(uuid,uuid,uuid)', 'EXECUTE')
+                  and not has_table_privilege('authenticated', 'erp.pedido_votos', 'INSERT,UPDATE,DELETE')
+                  and not has_table_privilege('authenticated', 'erp.pedido_alcadas', 'INSERT,UPDATE,DELETE'),
+  'alçada do pedido: as funções internas, a foto e os votos ficam fora da API');
 rollback;
 
 \echo '# fim'
