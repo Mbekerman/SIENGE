@@ -95,7 +95,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 
 🟡 Parte 4, em revisão.
 
-**Financeiro › Contas a pagar › Pedidos de compra** lista os pedidos em quatro grupos: Em aprovação, Recusados, Aprovados (com o saldo que falta lançar) e Encerrados e cancelados (escondidos, aparecem pelo quadro de cima). O pedido alterado depois de aprovado mostra o selo **Alterado**.
+**Suprimentos › Compras › Pedidos de compra** (menu da esquerda; antes ficava em Financeiro › Contas a pagar, mudado a pedido do Moises em 2/dez/2026) lista os pedidos em quatro grupos: Em aprovação, Recusados, Aprovados (com o saldo que falta lançar) e Encerrados e cancelados (escondidos, aparecem pelo quadro de cima). O pedido alterado depois de aprovado mostra o selo **Alterado**.
 
 ![Pedidos de compra](../imagens/suprimentos/pedidos.png)
 

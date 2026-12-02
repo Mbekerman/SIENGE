@@ -148,7 +148,7 @@ Conta recorrente é a que se repete todo mês. Ela fica cadastrada uma vez e gan
 
 > 🧪 Telas em protótipo (linha F), ainda sem código.
 
-1. Abra **Pedidos**, aba **Contas recorrentes**, e clique em **Nova conta**.
+1. Abra **Pedidos**, aba **Contas recorrentes**, e clique em **Nova conta**. *(No sistema, desde 2/dez/2026: **Suprimentos › Contratos › Contas recorrentes**, no menu da esquerda, pedido do Moises.)*
 2. Escolha o tipo: **Contrato de serviço** (valor fixo por mês) ou **Conta de consumo** (luz, água, telefone).
 3. Preencha:
    - **Contrato de serviço:** fornecedor, valor mensal, vigência, reajuste (por exemplo, "IPCA, todo dezembro"), dia de vencimento, pagamento (vem do cadastro do fornecedor), núcleo econômico, centro de custo, natureza, gestor e o PDF do contrato;
