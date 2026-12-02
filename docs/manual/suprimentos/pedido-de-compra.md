@@ -2,7 +2,7 @@
 
 [← Sumário](../README.md)
 
-> 🟡 Banco no PR #159, ainda não juntado; telas na parte 4. Esta página descreve as regras que o banco vai seguir (parte 1 de 5, 2/dez/2026).
+> 🟡 Banco juntado (partes 1 a 3: PRs #159, #160 e #161). Telas na parte 4, em revisão. Falta a parte 5: a nota casada sozinha com o pedido pelo número (2/dez/2026).
 
 ## Para que serve
 
@@ -69,8 +69,6 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 
 ## O título do pedido
 
-🟡 Parte 3, ainda não juntada.
-
 - ✅ O título do pedido puxa do pedido o fornecedor, a empresa, o rateio, a forma de pagamento e as parcelas, e mostra quanto já foi lançado e o saldo (Moises, 2/dez/2026). Um pedido pode ter vários títulos, e cada um desconta do saldo.
 - ✅ O título **fica dispensado** da aprovação quando a faixa do pedido aprovado marca a dispensa e **tudo** isto vale (Moises, 2/dez/2026):
   - é o mesmo fornecedor do pedido;
@@ -93,10 +91,36 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 - 🟡 Tolerância da nota acima do pedido: começa em zero (proposta da equipe). É configuração de dinheiro, na regra da alçada: a AF ou a AD pedem a mudança.
 - ✅ O pedido conta no acumulado do mês pelas parcelas, e o título conta só o que passa delas (Moises, 2/dez/2026). Isso já acontece desde a parte 1: as previsões do pedido contam pelo saldo, e a nota do pedido consome essas previsões.
 
+## As telas
+
+🟡 Parte 4, em revisão.
+
+**Financeiro › Contas a pagar › Pedidos de compra** lista os pedidos em quatro grupos: Em aprovação, Recusados, Aprovados (com o saldo que falta lançar) e Encerrados e cancelados (escondidos, aparecem pelo quadro de cima). O pedido alterado depois de aprovado mostra o selo **Alterado**.
+
+![Pedidos de compra](../imagens/suprimentos/pedidos.png)
+
+**Novo pedido** abre a janela com a empresa, o fornecedor, a descrição, a data, os itens (descrição, unidade, quantidade e preço; o valor de cada um e o total se calculam), as parcelas, onde entra e como paga. "Adicionar parcela" põe a próxima 30 dias depois da última e "Dividir igual" reparte o total. As parcelas precisam somar o total para enviar. Sem a forma de pagamento, a tela avisa que as notas do pedido não ficam dispensadas.
+
+![Novo pedido](../imagens/suprimentos/novo-pedido.png)
+
+Clicar no pedido abre a ficha: valor, lançado em notas, saldo, como paga, itens, parcelas, onde entra, quem aprova (com o voto de cada vaga e se a alçada dispensa as notas) e as notas já lançadas. Os botões:
+
+- **Lançar nota deste pedido** abre o Lançar título já com a empresa, o fornecedor, o rateio, a forma de pagamento do pedido e as previsões dele marcadas. No alto, a faixa diz o número, o saldo e se a nota fica dispensada.
+- **Alterar** reabre a janela (quem lançou, ou quem lança na área). Ver "O que muda depois de aprovado".
+- **Encerrar** (com nota lançada) ou **Cancelar pedido** (sem nota): pede confirmação, tira as previsões em aberto do fluxo de caixa e não se desfaz.
+
+![Nota do pedido](../imagens/suprimentos/nota-do-pedido.png)
+
+O pedido em aprovação aparece em **Para aprovar** com o tipo "Pedido de compra", uma linha por pedido. A nota dispensada aparece lá como **Ateste**, só para quem atesta: o botão é "Atestar o recebimento", e a ficha explica que o título veio do pedido aprovado. Pedido e ateste não entram em "Vencem esta semana" nem em "Vencidos".
+
+![Ateste do recebimento](../imagens/suprimentos/ateste.png)
+
+🟡 A tela das **alçadas do pedido** (as regras por divisão e natureza, com as faixas e a dispensa) ainda não existe, como a das alçadas do título. Até lá, a regra é gravada no banco a pedido da AF ou da AD, com o ok do master.
+
 ## O que vem depois
 
-1. Telas.
-2. A nota da caixa casada sozinha com o pedido pelo número.
+1. A nota da caixa casada sozinha com o pedido pelo número.
+2. A tela das alçadas do pedido.
 
 Já decidido para essas partes (Moises, 2/dez/2026):
 

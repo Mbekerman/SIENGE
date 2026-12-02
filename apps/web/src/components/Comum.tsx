@@ -44,7 +44,7 @@ export function Chip({ t, c }: { t: string; c: CorChip }) {
 
 /** Abas da página de pedidos (tpl.js › fAbas). */
 export function Abas() {
-  const abas: [string, string][] = [['/contas-a-pagar', 'Visão geral'], ['/titulos', 'Títulos'], ['/previsoes', 'Previsões'], ['/contratos', 'Contas recorrentes']];
+  const abas: [string, string][] = [['/contas-a-pagar', 'Visão geral'], ['/titulos', 'Títulos'], ['/previsoes', 'Previsões'], ['/contratos', 'Contas recorrentes'], ['/pedidos', 'Pedidos de compra']];
   return <nav className="f-abas">{abas.map(([to, r]) => <NavLink key={to} to={to} className={({ isActive }) => (isActive ? 'on' : '')}>{r}</NavLink>)}</nav>;
 }
 

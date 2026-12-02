@@ -12,7 +12,7 @@ import { abrirComSenha, acordarLeitor, leitorLigado, subirArquivo, TIPOS_ACEITOS
 import { casarBoletos, conferirValores, juntarLeituras } from '../lib/conjunto';
 import { pagDoBanco, textoPag } from './ComoPaga';
 import { Escolha } from '../components/Escolha';
-import type { ContaCadastro, Contrato, FornecedorBusca, Identificacao, Leitura, NaturezaLancavel, OpcoesLancamento, PrevisaoParaNota, ResultadoLeitor } from '../lib/tipos';
+import type { ContaCadastro, Contrato, FornecedorBusca, Identificacao, Leitura, NaturezaLancavel, OpcoesLancamento, PedidoDetalhe, PrevisaoParaNota, ResultadoLeitor } from '../lib/tipos';
 
 type Forma = 'pix' | 'boleto' | 'ted' | 'cadastro';
 export type PixTipo = 'cpf_cnpj' | 'email' | 'telefone' | 'aleatoria';
@@ -53,8 +53,12 @@ export function Campo({ r, children, msg, topo }: { r: string; children: ReactNo
   </>;
 }
 
-export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado: (id: string) => void }) {
+export function LancarTitulo({ fechar, lancado, pedido }: { fechar: () => void; lancado: (id: string) => void; pedido?: string }) {
   const qc = useQueryClient();
+  // nota de um pedido de compra (Pedidos › Lançar nota deste pedido): empresa, fornecedor, rateio, forma de pagamento e as
+  // previsões do pedido vêm dele; o banco liga o título ao pedido e decide a dispensa da alçada (migration 20261202000300)
+  const pdq = useQuery({ queryKey: ['pedido', pedido], queryFn: () => rpc<PedidoDetalhe | null>('pedido', { p_id: pedido }), enabled: Boolean(pedido) });
+  const ped = pedido ? pdq.data ?? null : null;
   const op = useQuery({ queryKey: ['lancamento_opcoes'], queryFn: () => rpc<OpcoesLancamento | null>('lancamento_opcoes') });
   const [empresa, setEmpresa] = useState('');
   const [forn, setForn] = useState<FornecedorBusca | null>(null);
@@ -105,6 +109,12 @@ export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado:
     enabled: Boolean(empresa && forn && chaves.length),
   });
   const previsoes = pq.data ?? [];
+  const doPedido = useRef(false);
+  useEffect(() => {
+    if (!ped || !pq.data || doPedido.current) return;
+    doPedido.current = true;
+    setPrevs(pq.data.filter(p => p.compromisso_id === ped.id).map(p => p.id));
+  }, [ped, pq.data]);
   useEffect(() => { setPrevs(p => p.filter(id => previsoes.some(x => x.id === id))); }, [pq.data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // o arquivo: sobe ao leitor, que guarda, lê e diz o que casa; a tela se preenche e tudo continua editável
@@ -200,12 +210,29 @@ export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado:
   // a conta recorrente da nota (as previsões marcadas de um contrato só): com PIX fixo ou TED aprovados no cadastro, a
   // parcela pode usar a forma do cadastro (api.lancar_titulo, forma 'cadastro'; o banco confere de novo)
   const contratos = [...new Set(previsoes.filter(p => prevs.includes(p.id)).map(p => p.compromisso_id))];
-  const contrato = contratos.length === 1 ? contratos[0] : null;
+  const contrato = pedido ? null : contratos.length === 1 ? contratos[0] : null;
   const cq = useQuery({ queryKey: ['conta', contrato], queryFn: () => rpc<ContaCadastro | null>('conta', { p_id: contrato }), enabled: Boolean(contrato) });
   const lq = useQuery({ queryKey: ['contratos'], queryFn: () => rpc<Contrato[]>('contratos'), enabled: Boolean(contrato) });
-  const pagCad = contrato ? pagDoBanco(cq.data?.pagamento) : null;
-  const cadastroUsavel = Boolean(pagCad && pagCad.modo !== 'cobranca' && lq.data?.find(c => c.id === contrato)?.aprovado);
-  const cadastroPendente = Boolean(pagCad && pagCad.modo !== 'cobranca' && lq.data && !lq.data.find(c => c.id === contrato)?.aprovado);
+  // no pedido, a forma do cadastro vale com o pedido aprovado (o banco confere de novo)
+  const pagCad = ped ? pagDoBanco(ped.pagamento) : contrato ? pagDoBanco(cq.data?.pagamento) : null;
+  const cadAprovado = ped ? ped.estado === 'aprovado' : lq.data ? Boolean(lq.data.find(c => c.id === contrato)?.aprovado) : null;
+  const cadastroUsavel = Boolean(pagCad && pagCad.modo !== 'cobranca' && cadAprovado);
+  const cadastroPendente = Boolean(pagCad && pagCad.modo !== 'cobranca' && cadAprovado === false);
+  // preenche uma vez com o pedido carregado; quem lança pode mudar tudo, e o banco recusa o que não fechar com o pedido
+  const preenchido = useRef(false);
+  useEffect(() => {
+    if (!ped || preenchido.current) return;
+    preenchido.current = true;
+    setEmpresa(ped.empresa);
+    if (ped.fornecedor) escolherForn(ped.fornecedor);
+    if (ped.rateio.length) setLinhas(ped.rateio.map(x => ({ ...novaLinha(String(x.percentual)), nucleo: x.nucleo ?? '', centro: x.centro ?? '', divisao: x.divisao ?? '', natureza: x.natureza })));
+  }, [ped]); // eslint-disable-line react-hooks/exhaustive-deps
+  const formaPedido = useRef(false);
+  useEffect(() => {
+    if (!ped || !cadastroUsavel || formaPedido.current) return;
+    formaPedido.current = true;
+    setParcelas(ps => ps.map(p => ({ ...p, forma: 'cadastro' })));
+  }, [ped, cadastroUsavel]);
   useEffect(() => { if (!cadastroUsavel) setParcelas(ps => (ps.some(p => p.forma === 'cadastro') ? ps.map(p => (p.forma === 'cadastro' ? { ...p, forma: 'pix' } : p)) : ps)); }, [cadastroUsavel]);
 
   // tomador lido que não é a empresa do título (Moises, 26/11/2026): alerta vermelho e justificativa obrigatória, que quem
@@ -234,7 +261,7 @@ export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado:
   const enviar = useMutation({
     mutationFn: () => rpc<string>('lancar_titulo', { p: {
       empresa, fornecedor: forn!.id, tipo, numero: numero.trim(), serie: serie.trim(), emissao, competencia: `${comp}-01`, valor,
-      compromisso: contrato,
+      compromisso: pedido ?? contrato,
       rateio: linhas.map(l => ({ nucleo: l.nucleo, centro: l.centro, divisao: l.divisao || null, natureza: l.natureza, percentual: Number(l.pct.replace(',', '.')) })),
       parcelas: parcelas.map(p => p.forma === 'cadastro' ? { vencimento: p.vencimento, ...(comValor ? { valor: lerReais(p.valor) } : {}), forma: 'cadastro' }
         : p.forma === 'ted' ? { vencimento: p.vencimento, ...(comValor ? { valor: lerReais(p.valor) } : {}), forma: 'ted', ted_banco: so(p.ted.banco), ted_agencia: so(p.ted.agencia),
@@ -275,6 +302,16 @@ export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado:
             {semJustTom && <span className="sec peq">Pelo menos 12 caracteres ({tomExc.trim().length} de 12). O botão Lançar fica desligado até lá.</span>}
           </div>
         )}
+        {pedido && (pdq.isLoading ? <Carregando /> : pdq.error ? <Alerta c="cr" t={mensagemErro(pdq.error)} /> : !ped ? <Alerta c="at" t="Pedido não encontrado ou sem permissão para ver." /> : (
+          <div className="lt-sec">
+            <span className={`nt ${ped.estado === 'aprovado' ? 'inf' : 'at'}`}>
+              <b>Nota do pedido {ped.numero}</b> · {ped.descricao}. Saldo do pedido: {reais(ped.saldo)} de {reais(ped.valor)}.{' '}
+              {ped.estado !== 'aprovado' ? 'O pedido não está aprovado: a nota passa pela aprovação normal.'
+                : ped.dispensa ? 'Até o saldo, a nota não passa pela alçada: quem pediu só atesta o recebimento.'
+                : 'O pedido não dispensa a aprovação: a nota passa pela alçada normal.'}
+            </span>
+          </div>
+        ))}
         {refeitas && <span className="nt inf">As parcelas foram preenchidas de novo com os arquivos novos; o resto da tela ficou como estava.</span>}
         {comRet && arq?.leitura && (
           <div className="lt-sec">
@@ -330,7 +367,7 @@ export function LancarTitulo({ fechar, lancado }: { fechar: () => void; lancado:
                   <input type="checkbox" checked={prevs.includes(p.id)} onChange={e => setPrevs(x => (e.target.checked ? [...x, p.id] : x.filter(i => i !== p.id)))} />
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span className="lt-lin" style={{ gap: 8 }}>{p.sienge ? <b>{p.sienge}</b> : <b>Previsão de {data(p.data_prevista)}</b>}
-                      {p.aprovada === false && <Chip t="Esperando aprovação" c="at" />}{p.contrato && <Chip t={`Contrato ${p.contrato}`} c="ci" />}</span>
+                      {p.aprovada === false && <Chip t="Esperando aprovação" c="at" />}{p.contrato && <Chip t={`${ped && p.compromisso_id === ped.id ? 'Pedido' : 'Contrato'} ${p.contrato}`} c="ci" />}</span>
                     <span className="sec peq" style={{ display: 'block' }}>{[p.sienge && `prevista para ${data(p.data_prevista)}`, p.area, p.descricao].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="num" style={{ textAlign: 'right' }}>{reais(p.saldo)}{Number(p.saldo) !== Number(p.valor) && <span className="sec peq" style={{ display: 'block' }}>de {reais(p.valor)}</span>}</span>
