@@ -1068,7 +1068,7 @@ select pg_temp.ok(not exists (
        'cancelar_reclassificacao','pedir_mudanca_acesso','decidir_mudanca_acesso','cancelar_mudanca_acesso','passar_master',
        'pedir_sucessao_master','decidir_sucessao_master','vetar_sucessao_master','efetivar_sucessao_master',
        'pedir_mudanca_config','decidir_mudanca_config','cancelar_mudanca_config','marcar_notificacoes_lidas',
-       'designar_pj','retirar_pj','vejo_pj','vejo_auditoria','previsao_aprovada_vista','contrato_aprovado_visto','contrato_confere','compromisso_vinculos','pix_conferido','boleto_conferido','completar_recebedor','credor_novo',
+       'designar_pj','retirar_pj','vejo_pj','vejo_auditoria','previsao_aprovada_vista','contrato_aprovado_visto','contrato_confere','compromisso_vinculos','pix_conferido','boleto_conferido','completar_recebedor','credor_novo','ateste_pedido','pedido_lancado',
        'criar_orcamento_area','salvar_orcamento_area','enviar_orcamento','descartar_orcamento','decidir_orcamento','minha_vaga_orcamento',
        '_vejo_nota_recebida','_vejo_leitura_notas','buscar_nota_recebida','ignorar_nota_recebida','voltar_nota_recebida',
        'liberar_notas_recebidas','retirar_notas_recebidas','_libero_notas_recebidas','_lanco_na_empresa',
@@ -11480,20 +11480,20 @@ select pg_temp.ok((select sum(erp._previsao_saldo(id)) = 700 and bool_and(erp.pr
   'pedido: aprovada a versão nova, as previsões passam ao valor novo (o que não mudou fica)');
 select pg_temp.volta();
 
--- cancelar: as abertas saem (a consumida em parte é encerrada); cancelado não volta
+-- encerrar: as abertas saem (a consumida em parte é encerrada); encerrado não volta. Com nota, não se cancela (S-155)
 select pg_temp.como(:'analista');
-update erp.compromissos set situacao = 'cancelado' where id = '6a000000-0000-0000-0000-0000000000a1';
+update erp.compromissos set situacao = 'encerrado' where id = '6a000000-0000-0000-0000-0000000000a1';
 set constraints all immediate; set constraints all deferred;
 select pg_temp.sis();
 select pg_temp.ok((select situacao = 'encerrada' from erp.previsoes where id = :'prev1')
                   and not exists (select 1 from erp.previsoes where compromisso_id = '6a000000-0000-0000-0000-0000000000a1' and situacao = 'aberta'),
-  'pedido: cancelado, as previsões abertas saem (a consumida em parte fica encerrada)');
+  'pedido: encerrado, as previsões abertas saem (a consumida em parte fica encerrada)');
 select pg_temp.volta();
 select pg_temp.erro_igual($$update erp.compromissos set situacao = 'ativo' where id = '6a000000-0000-0000-0000-0000000000a1'$$,
-  'O pedido cancelado ou encerrado não volta; lance outro', 'pedido: cancelado não volta');
+  'O pedido cancelado ou encerrado não volta; lance outro', 'pedido: encerrado não volta');
 select pg_temp.erro_igual($$insert into erp.pedido_itens (compromisso_id, descricao, quantidade, preco_unitario)
                             values ('6a000000-0000-0000-0000-0000000000a1', 'x', 1, 1)$$,
-  'O pedido não está ativo', 'pedido: não se mexe no pedido cancelado');
+  'O pedido não está ativo', 'pedido: não se mexe no pedido encerrado');
 select pg_temp.como(null);
 select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_sincronizar(uuid)', 'EXECUTE')
                   and not has_function_privilege('authenticated', 'erp._pedido_falta(uuid)', 'EXECUTE')
@@ -11837,6 +11837,115 @@ select pg_temp.ok(not has_function_privilege('authenticated', 'erp.tg_pedido_dis
                   and has_function_privilege('authenticated', 'api.pedido_para_titulo(uuid)', 'EXECUTE')
                   and (select pg_get_userbyid(proowner) = 'erp_situacao' and prosecdef from pg_proc where oid = 'erp.tg_pedido_dispensa()'::regprocedure),
   'título do pedido: a decisão é do banco, fora da API');
+rollback;
+
+\echo '# pedido de compra, parte 4: o que as telas leem e gravam (Moises, 2/12/2026)'
+begin;
+select pg_temp.sis();
+insert into erp.centro_aprovadores values (:'cc_mkt', :'gestor') on conflict do nothing;
+insert into erp.alcadas_pedido (id, centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values ('8a000000-0000-0000-0000-000000000021', :'cc_mkt', pg_temp.nat('05.01.04'), 5000, array['P:' || :'diretor2'], true);
+select pg_temp.volta();
+select pg_temp.como(:'analista');
+create temp table ped4 as select jsonb_build_object(
+  'empresa', :'spe', 'fornecedor', '10000000-0000-0000-0000-000000000008', 'descricao', 'Brindes da feira',
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.04'), 'percentual', 100)),
+  'itens', '[{"descricao": "Caneta", "unidade": "un", "quantidade": 100, "preco_unitario": 2.5},
+             {"descricao": "Bloco", "quantidade": 10, "preco_unitario": 15}]'::jsonb,
+  'parcelas', '[{"data": "2026-12-20", "valor": 250}, {"data": "2026-12-10", "valor": 150}]'::jsonb,
+  'pagamento', '{"modo": "pix", "pix_tipo": "cpf_cnpj", "pix_chave": "88888888000188"}'::jsonb) j;
+grant select on ped4 to public;
+select pg_temp.erro_igual($$select api.salvar_pedido((select j || '{"parcelas": [{"data": "2026-12-10", "valor": 300}]}' from ped4))$$,
+  'As parcelas somam R$ 300,00 e os itens, R$ 400,00', 'telas do pedido: as parcelas têm de somar os itens');
+select pg_temp.erro_igual($$select api.salvar_pedido((select j || '{"itens": [{"descricao": "Caneta", "quantidade": 0, "preco_unitario": 2}]}' from ped4))$$,
+  'Cada item precisa de descrição, quantidade e preço', 'telas do pedido: item sem quantidade é recusado');
+select api.salvar_pedido((select j from ped4)) as p4 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select valor_total = 400 and numero ~ '^[0-9]+$' and tipo = 'pedido' from erp.compromissos where id = :'p4')
+                  and (select array_agg(data_prevista order by numero) = '{2026-12-10,2026-12-20}' from erp.pedido_parcelas where compromisso_id = :'p4')
+                  and (select count(*) = 2 from erp.pedido_itens where compromisso_id = :'p4'),
+  'telas do pedido: o novo pedido grava o valor pela soma dos itens, as parcelas pela data e o número do banco');
+select pg_temp.ok((select estado = 'aprovacao' and valor = 400 and saldo = 400 and dispensa and esperando = 'Sócia' and meu and posso_alterar
+                     from api.pedidos() where id = :'p4'),
+  'telas do pedido: na lista, em aprovação, esperando a sócia, com a dispensa da faixa');
+select pg_temp.ok((select not vez and motivo = 'Quem lançou ou alterou o pedido não aprova' and descricao like 'Pedido % · Brindes da feira'
+                     from api.aprovacoes() where tipo = 'pedido' and id = :'p4'),
+  'telas do pedido: em Para aprovar, quem lançou vê o pedido sem a vez');
+select pg_temp.como(:'diretor2');
+select pg_temp.ok((select vez and valor = 400 and data = '2026-12-10' and ateste is null from api.aprovacoes() where tipo = 'pedido' and id = :'p4'),
+  'telas do pedido: a aprovadora tem a vez, com o valor e a primeira parcela');
+select pg_temp.ok(api.decidir('pedido', :'p4', 'aprovar') = 'aprovado', 'telas do pedido: api.decidir aprova o pedido');
+select pg_temp.ok(not exists (select 1 from api.aprovacoes() where tipo = 'pedido' and id = :'p4'), 'telas do pedido: aprovado, sai de Para aprovar');
+select pg_temp.como(:'analista');
+select pg_temp.ok((select j->>'estado' = 'aprovado' and jsonb_array_length(j->'itens') = 2 and (j->'parcelas'->0->>'data') = '2026-12-10'
+                          and (j->'alcadas'->0->'vagas'->0->'voto'->>'aprovado')::boolean and j->'alcadas'->0->'vagas'->0->'voto'->>'por' = 'Sócia'
+                          and (j->>'previsoes_abertas')::int = 2 and j->'pagamento'->>'modo' = 'pix' and j->'fornecedor'->>'documento' = '88888888000188'
+                          and j->'rateio'->0->>'area' is not null
+                     from api.pedido(:'p4') j),
+  'telas do pedido: o detalhe traz itens, parcelas, forma, o voto de cada vaga e as previsões');
+-- mudar só as datas não volta à aprovação; as previsões se refazem
+select api.salvar_pedido((select j || jsonb_build_object('id', :'p4', 'parcelas', '[{"data": "2026-12-15", "valor": 150}, {"data": "2026-12-28", "valor": 250}]'::jsonb) from ped4));
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select estado = 'aprovado' from api.pedidos() where id = :'p4')
+                  and (select count(*) = 2 and min(data_prevista) = '2026-12-15' from erp.previsoes where compromisso_id = :'p4' and situacao = 'aberta'),
+  'telas do pedido: mudar só as datas das parcelas não volta à aprovação e refaz as previsões');
+-- o título do pedido: lança o gestor, o ateste é de quem pediu e aparece marcado em Para aprovar
+select pg_temp.como(:'gestor');
+select (api.registrar_anexo('NF P4.pdf', 'application/pdf', 1000, repeat('4', 64))->>'id') as anx4 \gset
+select api.lancar_titulo(jsonb_build_object(
+  'empresa', :'spe', 'fornecedor', '10000000-0000-0000-0000-000000000008', 'compromisso', :'p4', 'tipo', 'nfse', 'numero', 'P4-1',
+  'emissao', '2026-12-05', 'competencia', '2026-12-01', 'valor', 150, 'anexos', jsonb_build_array(:'anx4'),
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.04'), 'percentual', 100)),
+  'parcelas', '[{"vencimento": "2026-12-15", "forma": "cadastro"}]'::jsonb)) as tp4 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'analista');
+select pg_temp.ok((select vez and ateste = 'Pedido ' || (select numero from erp.compromissos where id = :'p4')
+                     from api.aprovacoes() where tipo = 'titulo' and id = :'tp4'),
+  'telas do pedido: o título dispensado aparece em Para aprovar como o ateste do recebimento, na vez de quem pediu');
+select pg_temp.ok((select (j->>'lancado')::numeric = 150 and (j->>'saldo')::numeric = 250 and jsonb_array_length(j->'titulos') = 1
+                          and j->'titulos'->0->>'documento' = 'NFS-e P4-1'
+                     from api.pedido(:'p4') j),
+  'telas do pedido: o detalhe traz o título do pedido, o lançado e o saldo');
+-- aumentar o valor volta à aprovação, com a versão anterior aprovada valendo
+select pg_temp.como(:'analista');
+select api.salvar_pedido((select j || jsonb_build_object('id', :'p4',
+  'itens', '[{"descricao": "Caneta", "unidade": "un", "quantidade": 200, "preco_unitario": 2.5}, {"descricao": "Bloco", "quantidade": 10, "preco_unitario": 15}]'::jsonb,
+  'parcelas', '[{"data": "2026-12-15", "valor": 400}, {"data": "2026-12-28", "valor": 250}]'::jsonb) from ped4));
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select estado = 'aprovacao' and aprovado_antes and valor = 650 from api.pedidos() where id = :'p4'),
+  'telas do pedido: aumentar o valor volta à aprovação, e a lista diz que a versão anterior estava aprovada');
+-- quem só consulta não grava
+select pg_temp.como(:'leitor');
+select pg_temp.falha($$select api.salvar_pedido((select j from ped4))$$, 'telas do pedido: quem só consulta não lança pedido');
+select pg_temp.falha(format($$select api.encerrar_pedido(%L)$$, :'p4'), 'telas do pedido: quem só consulta não encerra pedido');
+-- S-155: o pedido com nota não se cancela, nem por update direto (sairia da janela contra o fracionamento)
+select pg_temp.como(:'analista');
+select pg_temp.erro_igual(format($$update erp.compromissos set situacao = 'cancelado' where id = %L$$, :'p4'),
+  'O pedido com nota lançada não se cancela: encerre o pedido', 'telas do pedido: o pedido com nota não se cancela por update direto');
+-- encerrar: com nota, encerrado; sem nota, cancelado
+select pg_temp.como(:'analista');
+select pg_temp.ok(api.encerrar_pedido(:'p4') = 'encerrado', 'telas do pedido: o pedido com nota é encerrado');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select estado = 'encerrado' and not posso_alterar from api.pedidos() where id = :'p4')
+                  and not exists (select 1 from erp.previsoes where compromisso_id = :'p4' and situacao = 'aberta'),
+  'telas do pedido: encerrado, as previsões abertas saem');
+select pg_temp.erro_igual(format($$select api.encerrar_pedido(%L)$$, :'p4'),
+  'Pedido não encontrado, já encerrado ou sem permissão para alterar', 'telas do pedido: encerrado não se encerra de novo');
+select api.salvar_pedido((select j from ped4)) as p5 \gset
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok(api.encerrar_pedido(:'p5') = 'cancelado', 'telas do pedido: o pedido sem nota é cancelado');
+select pg_temp.sis();
+select pg_temp.ok(has_function_privilege('authenticated', 'api.salvar_pedido(jsonb)', 'EXECUTE')
+                  and not has_function_privilege('anon', 'api.salvar_pedido(jsonb)', 'EXECUTE')
+                  and not has_function_privilege('anon', 'api.pedidos()', 'EXECUTE')
+                  and (select prosecdef and pg_get_userbyid(proowner) = 'erp_conferencia' from pg_proc where oid = 'erp.ateste_pedido(uuid)'::regprocedure)
+                  and not (select prosecdef from pg_proc where oid = 'api.salvar_pedido(jsonb)'::regprocedure),
+  'telas do pedido: as funções da tela rodam com o login de quem chama; só o ateste lê por baixo do RLS');
+select pg_temp.ok(not has_function_privilege('authenticated', 'erp._pedido_lancado_total(uuid)', 'EXECUTE')
+                  and (select bool_and(prosecdef and pg_get_userbyid(proowner) = 'erp_conferencia') from pg_proc
+                        where oid in ('erp._pedido_lancado_total(uuid)'::regprocedure, 'erp.pedido_lancado(uuid)'::regprocedure, 'erp.tg_pedido_guarda()'::regprocedure))
+                  and not has_function_privilege('erp_situacao', 'api.aprovacoes()', 'EXECUTE'),
+  'telas do pedido: a conta do lançado e a guarda do pedido leem sem o RLS, e a conta inteira não é da API');
 rollback;
 
 \echo '# fim'

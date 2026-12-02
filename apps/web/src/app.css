@@ -462,3 +462,24 @@ button.lt-o:hover{background:#f1f4f9}
 .pod-t input{width:18px;height:18px;accent-color:var(--m-primary);margin:0;cursor:pointer}
 .pod-t input:disabled{cursor:default}
 @container app (max-width:900px){.pod-min{padding:16px}}
+
+/* Pedido de compra (pages/NovoPedido.tsx): itens em grade e parcelas; no celular cada item vira um bloco */
+.pc-itens{display:flex;flex-direction:column;gap:8px}
+.pc-it{display:grid;grid-template-columns:minmax(160px,1fr) 72px 104px 128px 116px 40px;gap:8px;align-items:center}
+.pc-it-h{font-size:12px;color:#444746;font-weight:500}
+.pc-it .r{text-align:right}
+.pc-v{color:#1f1f1f}
+.pc-it-t{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.pc-tot{color:#444746}.pc-tot b{color:#1f1f1f;margin-left:8px;font-size:16px}
+.pc-parc>.pc-data{flex:0 0 170px}
+input.pc-data{max-width:170px}
+.pc-parc>.pc-pv{flex:0 0 160px}
+@media (max-width:760px){
+  .pc-it-h{display:none}
+  .pc-it:not(.pc-it-t){grid-template-columns:72px 1fr 1fr 40px;border:1px solid #e3e7ec;border-radius:12px;padding:12px}
+  .pc-it:not(.pc-it-t)>:first-child{grid-column:1/-1}
+  .pc-it:not(.pc-it-t)>.pc-v{grid-column:1/4;font-weight:500}
+  .pc-parc{flex-wrap:wrap}
+  .pc-parc>.pc-data{flex:1 1 140px;max-width:none}
+  .pc-parc>.pc-pv{flex:1 1 130px}
+}

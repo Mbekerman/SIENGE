@@ -10,8 +10,8 @@ export const MODULOS: Modulo[] = [
   {
     k: 'fin', r: 'Financeiro', ic: 'money', subs: [
       { r: 'Para aprovar', to: '/aprovar', rotas: ['/aprovar'] },
-      { r: 'Contas a pagar', to: '/contas-a-pagar', rotas: ['/contas-a-pagar', '/titulos', '/previsoes', '/contratos'], filhos: [
-        { r: 'Visão geral', to: '/contas-a-pagar' }, { r: 'Títulos', to: '/titulos' }, { r: 'Previsões', to: '/previsoes' }, { r: 'Contas recorrentes', to: '/contratos' }] },
+      { r: 'Contas a pagar', to: '/contas-a-pagar', rotas: ['/contas-a-pagar', '/titulos', '/previsoes', '/contratos', '/pedidos'], filhos: [
+        { r: 'Visão geral', to: '/contas-a-pagar' }, { r: 'Títulos', to: '/titulos' }, { r: 'Previsões', to: '/previsoes' }, { r: 'Contas recorrentes', to: '/contratos' }, { r: 'Pedidos de compra', to: '/pedidos' }] },
       { r: 'Recebimento de notas' },
       { r: 'Retenções' },
       { r: 'Plano financeiro' },

@@ -106,7 +106,7 @@ export interface PrevisaoParaNota {
 }
 
 // Para aprovar (migration 20261119000500_api_aprovar.sql): uma linha por alçada pendente (título e previsão) ou por contrato
-export type TipoAprovacao = 'titulo' | 'previsao' | 'contrato';
+export type TipoAprovacao = 'titulo' | 'previsao' | 'contrato' | 'pedido';
 export interface Aprovacao {
   tipo: TipoAprovacao; id: string; centro_id: string | null; divisao_id: string | null; area: string | null;
   /** valor que cabe a esta alçada quando o título ou a previsão tem rateio; nulo no contrato */
@@ -114,6 +114,8 @@ export interface Aprovacao {
   lancado_por: string | null; lancado_em: string | null; esperando: string | null;
   /** é a vez de quem vê; `motivo` diz por que não (a mesma mensagem que a decisão daria) */
   vez: boolean; motivo: string | null;
+  /** o voto é o ateste do recebimento do título dispensado pelo pedido: "Pedido 12" (migration 20261202000400) */
+  ateste: string | null;
 }
 
 // Leitor de notas (servicos/leitor): o que volta de POST /anexos. A Leitura é a mesma de servicos/leitor/leitura.ts.
@@ -185,4 +187,26 @@ export interface Marcas { pedir: boolean; direto: boolean; aprovar: boolean }
 export interface Poderes {
   tipos: { tipo: TipoPoder; rotulo: string; minimo: number; aprovadores: number; em_uso: boolean }[];
   pessoas: { id: string; nome: string; papel: string; ativo: boolean; administrador: boolean; poderes: Partial<Record<TipoPoder, Marcas>> }[];
+}
+
+/* Pedido de compra (migrations 20261202000100 a 20261202000400): a lista (api.pedidos) e o detalhe (api.pedido). */
+export type EstadoPedido = 'aprovacao' | 'aprovado' | 'recusado' | 'encerrado' | 'cancelado';
+export interface Pedido {
+  id: string; numero: string; estado: EstadoPedido; aprovado_antes: boolean; fornecedor: string | null; descricao: string;
+  valor: number; lancado: number; saldo: number; proxima: string | null; empresa: string | null; areas: string | null; naturezas: string | null;
+  dispensa: boolean; esperando: string | null; lancado_por: string | null; criado_em: string; meu: boolean; posso_alterar: boolean;
+}
+export interface PedidoDetalhe {
+  id: string; numero: string; empresa: string; empresa_nome: string | null; descricao: string; data: string; situacao: string;
+  estado: EstadoPedido; versao: number; aprovado_antes: boolean; valor: number; lancado: number; saldo: number;
+  fornecedor: FornecedorBusca | null;
+  rateio: { nucleo: string | null; centro: string | null; divisao: string | null; natureza: string; percentual: number; area: string | null; natureza_nome: string | null }[];
+  itens: { descricao: string; unidade: string | null; quantidade: number; preco_unitario: number; valor: number }[];
+  parcelas: { numero: number; data: string; valor: number }[];
+  pagamento: import('../pages/ComoPaga').PagGravado | null;
+  dispensa: boolean;
+  alcadas: { area: string; natureza: string | null; origem: string; paralelo: boolean; dispensa: boolean; falta_aprovadores: boolean; valor: number;
+             vagas: { vaga: string; voto: { aprovado: boolean; em: string; justificativa: string | null; por: string | null } | null }[] }[];
+  titulos: { id: string; valor: number; emissao: string; etapa: EtapaTitulo; situacao: string; documento: string | null }[];
+  previsoes_abertas: number; lancado_por: string | null; criado_em: string; alterado_por: string | null; meu: boolean; posso_alterar: boolean;
 }
