@@ -11259,8 +11259,12 @@ select pg_temp.erro_igual($$select api.criar_empresa('55555555000192', 'SPE NOVA
   'CNPJ inválido', 'nova empresa: CNPJ com dígito errado é recusado');
 select pg_temp.erro_igual($$select api.criar_empresa('33.333.333/0001-33', 'OUTRA', null, 'spe', null)$$,
   'Já existe uma empresa do grupo com este CNPJ', 'nova empresa: CNPJ de empresa do grupo é recusado');
-select pg_temp.erro_igual($$select api.criar_empresa('77777777000191', 'QUALQUER', null, 'spe', null)$$,
-  'Este CNPJ não pode ser usado para uma empresa do grupo', 'nova empresa: pessoa restrita (PJ) não vira empresa, sem dizer por quê');
+select pg_temp.ok(api.criar_empresa('77777777000191', 'QUALQUER', null, 'spe', null) is null,
+  'nova empresa: pessoa restrita (PJ) não vira empresa (a tela recebe nulo)');
+select pg_temp.ok(not exists (select 1 from erp.pessoas where documento = '77777777000191'),
+  'nova empresa (S-150): depois da tentativa, AF continua sem ver a pessoa restrita');
+select pg_temp.ok(not exists (select 1 from erp.empresas e where e.apelido = 'QUALQUER'),
+  'nova empresa (S-150): a tentativa com CNPJ restrito não cria empresa');
 select pg_temp.erro_igual($$select api.criar_empresa('55555555000191', 'SPE NOVA LTDA', null, 'banco', null)$$,
   'Tipo inválido', 'nova empresa: tipo fora da lista é recusado');
 select api.criar_empresa('55.555.555/0001-91', '  SPE   NOVA LTDA ', 'Residencial Novo', 'spe', 'SPE 09') as nova \gset
@@ -11278,6 +11282,18 @@ select pg_temp.ok((select count(*) = 1 and min(p.nome) = 'SPE DEZ LTDA' from erp
 select pg_temp.como(null);
 select pg_temp.ok((select count(*) = 2 from erp.notificacoes n join erp.master m on m.user_id = n.user_id where n.tipo = 'empresa_criada'),
   'nova empresa: o master é avisado de cada uma');
+select pg_temp.ok((select p.nome = 'PJ RESTRITO' and p.nome_fantasia is null and p.restrita and p.ativa
+                     and not exists (select 1 from erp.empresas e where e.pessoa_id = p.id)
+                   from erp.pessoas p where p.documento = '77777777000191'),
+  'nova empresa (S-150): a pessoa restrita fica como estava');
+select pg_temp.ok((select count(*) = 1 from erp.notificacoes n join erp.master m on m.user_id = n.user_id
+                    where n.tipo = 'empresa_recusada_restrita')
+                  and (select count(*) = 1 from erp.eventos where tipo = 'empresa_recusada_restrita' and por = :'analista'
+                         and dados->>'cnpj' = '77777777000191'),
+  'nova empresa (S-150): a tentativa com CNPJ restrito avisa o master, com quem tentou');
+select pg_temp.ok(not exists (select 1 from erp.notificacoes n where n.tipo = 'empresa_recusada_restrita'
+                               and n.user_id not in (select user_id from erp.master)),
+  'nova empresa (S-150): só o master recebe o aviso da tentativa');
 select pg_temp.ok(not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                                where n.nspname = 'api' and p.proname in ('posso_criar_empresa','criar_empresa')
                                  and (has_function_privilege('anon', p.oid, 'EXECUTE') or p.prosecdef)),

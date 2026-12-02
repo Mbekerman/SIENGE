@@ -53,7 +53,7 @@ O Moises sugeriu que praça e regional pudessem ser etiquetas (7/nov/2026). 🟡
 6. ⏳ Ligue a empresa e a obra correspondentes do Sienge (uma vez só).
 7. ⏳ Salve. O núcleo econômico do empreendimento é criado junto, com os centros de custo que valem para ele já ligados.
 
-**O que o sistema confere:** CNPJ válido (dígitos conferidos) e que não seja de outra empresa do grupo; razão social com pelo menos 3 letras; apelido não repetido. Se o CNPJ já está cadastrado como fornecedor, o cadastro dele é aproveitado e passa a ter a razão social digitada. Alguns CNPJs não podem virar empresa do grupo e são recusados com o aviso "Este CNPJ não pode ser usado para uma empresa do grupo". ⏳ Soma dos sócios igual a 100% e uma SPE com um empreendimento só, quando essas telas existirem.
+**O que o sistema confere:** CNPJ válido (dígitos conferidos) e que não seja de outra empresa do grupo; razão social com pelo menos 3 letras; apelido não repetido. Se o CNPJ já está cadastrado como fornecedor, o cadastro dele é aproveitado e passa a ter a razão social digitada. Alguns CNPJs não podem virar empresa do grupo e são recusados com o aviso "Este CNPJ não pode ser usado para uma empresa do grupo. Fale com o master."; o master é avisado de cada tentativa. Um caso comum: o CNPJ já veio do Sienge como credor e o master ainda não o classificou; depois que ele classificar, a criação passa. ⏳ Soma dos sócios igual a 100% e uma SPE com um empreendimento só, quando essas telas existirem.
 
 **E depois?** Com o certificado, a busca de notas começa na rodada seguinte. O empreendimento, quando cadastrado, já pode receber orçamento, compromissos e títulos.
 

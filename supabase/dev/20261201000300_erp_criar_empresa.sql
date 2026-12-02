@@ -53,8 +53,14 @@ begin
 
   select id, tipo, restrita into v_pessoa, v_tipo_pessoa, v_restrita from erp.pessoas where documento = v_cnpj;
   if v_pessoa is not null then
-    -- pessoa restrita (PJ) não vira empresa do grupo; a mensagem não diz por quê, para não revelar que é PJ
-    if v_restrita or v_tipo_pessoa <> 'juridica' then raise exception 'Este CNPJ não pode ser usado para uma empresa do grupo'; end if;
+    -- pessoa restrita (PJ) não vira empresa do grupo. A recusa em si mostra que o CNPJ é restrito a quem não vê PJ
+    -- (S-150): por isso não desfaz nada com raise; registra a tentativa, que avisa o master na hora com quem tentou
+    -- (Moises, 1/12/2026), e devolve nulo, que a tela mostra como recusa.
+    if v_restrita or v_tipo_pessoa <> 'juridica' then
+      perform erp.registrar_evento('empresa_recusada_restrita', 'pessoas', v_pessoa::text, null, null,
+        jsonb_build_object('cnpj', v_cnpj, 'razao_social_digitada', v_razao, 'tipo', p_tipo));
+      return null;
+    end if;
     update erp.pessoas set nome = v_razao, nome_fantasia = coalesce(v_fantasia, nome_fantasia), ativa = true where id = v_pessoa;
   else
     insert into erp.pessoas (tipo, nome, nome_fantasia, documento) values ('juridica', v_razao, v_fantasia, v_cnpj)
@@ -87,7 +93,8 @@ select pg_temp.dono('erp.criar_empresa(text, text, text, text, text)', 'erp_situ
 do $$ begin
   set local role erp_sistema;
   insert into erp.tipos_evento (codigo, rotulo, modulo, critico) values
-    ('empresa_criada', 'Empresa do grupo criada', 'configuracao', true);
+    ('empresa_criada', 'Empresa do grupo criada', 'configuracao', true),
+    ('empresa_recusada_restrita', 'Tentativa de criar empresa com CNPJ restrito', 'configuracao', true);
   reset role;
 end $$;
 
@@ -113,7 +120,8 @@ end $$;
 -- conferência antes do commit
 do $$ begin
   if has_schema_privilege('erp_situacao', 'erp', 'create') then raise exception 'Conferência: create no esquema sobrou'; end if;
-  if not exists (select 1 from erp.tipos_evento where codigo = 'empresa_criada' and critico) then raise exception 'Conferência: tipo de evento'; end if;
+  if (select count(*) from erp.tipos_evento where codigo in ('empresa_criada', 'empresa_recusada_restrita') and critico) <> 2 then
+    raise exception 'Conferência: tipos de evento'; end if;
 end $$;
 revoke erp_situacao from current_user;
 do $$ begin
@@ -128,4 +136,4 @@ select has_function_privilege('authenticated', 'api.criar_empresa(text, text, te
 
 -- Para desfazer (antes de criar empresa): drop function api.criar_empresa(text, text, text, text, text),
 -- api.posso_criar_empresa(), erp.criar_empresa(text, text, text, text, text), erp.crio_empresa();
--- delete from erp.tipos_evento where codigo = 'empresa_criada';
+-- delete from erp.tipos_evento where codigo in ('empresa_criada', 'empresa_recusada_restrita');

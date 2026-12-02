@@ -187,7 +187,12 @@ function NovaEmpresa({ fechar, criada }: { fechar: () => void; criada: (id: stri
   const limpo = cnpj.toUpperCase().replace(/[^0-9A-Z]/g, '');
   const falta = [!limpo && 'o CNPJ', !razao.trim() && 'a razão social', !tipo && 'o tipo'].filter(Boolean) as string[];
   const enviar = useMutation({
-    mutationFn: () => rpc<string>('criar_empresa', { p_cnpj: limpo, p_razao_social: razao, p_nome_fantasia: fantasia || null, p_tipo: tipo, p_apelido: apelido || null }),
+    mutationFn: async () => {
+      const id = await rpc<string | null>('criar_empresa', { p_cnpj: limpo, p_razao_social: razao, p_nome_fantasia: fantasia || null, p_tipo: tipo, p_apelido: apelido || null });
+      // nulo = CNPJ que não pode virar empresa do grupo (o banco registra a tentativa)
+      if (!id) throw new Error('Este CNPJ não pode ser usado para uma empresa do grupo. Fale com o master.');
+      return id;
+    },
     onSuccess: id => { for (const k of ['empresas', 'lancamento_opcoes', 'certificados']) qc.invalidateQueries({ queryKey: [k] }); criada(id); },
   });
   const criar = () => { setTentou(true); if (!falta.length) enviar.mutate(); };
