@@ -12,6 +12,7 @@ import { abrirComSenha, acordarLeitor, leitorLigado, subirArquivo, TIPOS_ACEITOS
 import { casarBoletos, conferirValores, juntarLeituras } from '../lib/conjunto';
 import { pagDoBanco, textoPag } from './ComoPaga';
 import { Escolha } from '../components/Escolha';
+import { SeloCredorPj } from '../lib/recebedor';
 import type { ContaCadastro, Contrato, FornecedorBusca, Identificacao, Leitura, NaturezaLancavel, OpcoesLancamento, PedidoDetalhe, PrevisaoParaNota, ResultadoLeitor } from '../lib/tipos';
 
 type Forma = 'pix' | 'boleto' | 'ted' | 'cadastro';
@@ -362,7 +363,7 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
 
         <section className="lt-sec"><h3>Onde entra</h3>
           {!emp ? <p className="sec peq">Escolha a empresa para ver os núcleos.</p> : <>
-            {linhas.map(l => <LinhaRateio key={l.k} l={l} o={o} emp={emp} varias={linhas.length > 1} valor={valor} tentou={tentou}
+            {linhas.map(l => <LinhaRateio key={l.k} l={l} pj={Boolean(forn?.pj)} o={o} emp={emp} varias={linhas.length > 1} valor={valor} tentou={tentou}
               mudar={m => muda(l.k, m)} tirar={() => setLinhas(ls => ls.filter(x => x.k !== l.k))} />)}
             <div className="lt-lin">
               <button className="btn t sm" onClick={() => setLinhas(ls => [...ls, novaLinha(String(Math.max(0, Math.round((100 - somaPct) * 10000) / 10000)))])}><Ic n="add" s={18} />Ratear</button>
@@ -507,9 +508,11 @@ function ChavePix({ tipo, valor, forn, conhecidas, erro, mudar }: {
   );
 }
 
-export function LinhaRateio({ l, o, emp, varias, valor, tentou, mudar, tirar }: {
+export function LinhaRateio({ l, o, emp, varias, valor, tentou, mudar, tirar, pj }: {
   l: Linha; o: OpcoesLancamento; emp: OpcoesLancamento['empresas'][number]; varias: boolean; valor: number | null; tentou: boolean;
   mudar: (m: Partial<Linha>) => void; tirar: () => void;
+  /** o credor é PJ (ou sem classificação): as naturezas de remuneração nem aparecem (Moises, 2/12/2026; o banco recusa) */
+  pj?: boolean;
 }) {
   const nucleo = emp.nucleos.find(n => n.id === l.nucleo);
   const centros = o.centros.filter(c => nucleo?.centros.includes(c.id));
@@ -520,8 +523,8 @@ export function LinhaRateio({ l, o, emp, varias, valor, tentou, mudar, tirar }: 
     queryFn: () => rpc<NaturezaLancavel[]>('naturezas_lancaveis', { p_nucleo: l.nucleo, p_centro: l.centro, p_divisao: l.divisao || null }),
     enabled: pronta,
   });
-  const nats = nq.data ?? [];
-  useEffect(() => { if (nq.data && l.natureza && !nq.data.some(n => n.id === l.natureza)) mudar({ natureza: '' }); }, [nq.data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nats = (nq.data ?? []).filter(n => !pj || n.restrita || !n.remuneracao);
+  useEffect(() => { if (nq.data && l.natureza && !nats.some(n => n.id === l.natureza)) mudar({ natureza: '' }); }, [nq.data, pj]); // eslint-disable-line react-hooks/exhaustive-deps
   const pct = Number(l.pct.replace(',', '.')) || 0;
   const err = (x: string) => (tentou && !x ? 'err' : '');
   return (
@@ -558,7 +561,7 @@ export function BuscaFornecedor({ v, mudar, erro, inicial = '' }: { v: Fornecedo
   const q = useQuery({ queryKey: ['fornecedores', busca], queryFn: () => rpc<FornecedorBusca[]>('fornecedores', { p_busca: busca }), enabled: ab && busca.trim().length >= 2 });
   const lista = useMemo(() => q.data ?? [], [q.data]);
   if (v) return (
-    <div className="lt-lin"><span style={{ flex: 1, minWidth: 0 }}>{v.nome}{v.documento && <span className="sec"> · {documento(v.documento)}</span>}</span>
+    <div className="lt-lin"><span style={{ flex: 1, minWidth: 0 }}>{v.nome}{v.documento && <span className="sec"> · {documento(v.documento)}</span>} <SeloCredorPj pj={v.pj} /></span>
       <button className="btn t sm" onClick={() => { mudar(null); setTxt(''); }}>Trocar</button></div>
   );
   return (
@@ -570,7 +573,7 @@ export function BuscaFornecedor({ v, mudar, erro, inicial = '' }: { v: Fornecedo
           {q.isLoading ? <div className="sec peq lt-o">Buscando…</div> : !lista.length ? <div className="sec peq lt-o">Nenhum fornecedor encontrado.</div>
             : lista.map(f => (
               <button key={f.id} className="lt-o" role="option" onMouseDown={e => e.preventDefault()} onClick={() => { mudar(f); setAb(false); }}>
-                <span>{f.nome}</span><span className="sec peq">{[f.nome_fantasia, f.documento && documento(f.documento)].filter(Boolean).join(' · ')}</span>
+                <span>{f.nome} <SeloCredorPj pj={f.pj} /></span><span className="sec peq">{[f.nome_fantasia, f.documento && documento(f.documento)].filter(Boolean).join(' · ')}</span>
               </button>
             ))}
         </div>
