@@ -8802,7 +8802,7 @@ select pg_temp.como(:'analista');
 rollback;
 select pg_temp.como(null);
 
-\echo '# pessoa PJ: o cadastro só o master e os designados veem (Moises, 19/11/2026)'
+\echo '# pessoa PJ: o cadastro aberto, a remuneração do PJ escondida (Moises, 19/11 e 2/12/2026)'
 begin;
 select pg_temp.sis();
 delete from erp.designados_pj where user_id in (:'gestor', :'analista');
@@ -8819,46 +8819,48 @@ insert into erp.pessoa_papeis (pessoa_id, papel) values ('6c000000-0000-0000-000
 select pg_temp.ok(exists (select 1 from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001')
                   and exists (select 1 from erp.pessoa_papeis where pessoa_id = '6c000000-0000-0000-0000-000000000001'),
   'pessoa PJ: o designado vê a pessoa e o papel');
-select pg_temp.como(:'diretor');
-select pg_temp.ok(exists (select 1 from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001'), 'pessoa PJ: o master vê a pessoa');
--- o gestor não vê a pessoa, nem o papel, nem pela api
+-- o cadastro é aberto: o gestor vê a pessoa, o papel e a acha na busca com o selo (2/12/2026)
 select pg_temp.como(:'gestor');
-select pg_temp.ok(not exists (select 1 from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001' or documento = '11144477735'),
-  'pessoa PJ: quem não vê o PJ não acha a pessoa, nem pelo CPF');
-select pg_temp.ok(not exists (select 1 from erp.pessoa_papeis where pessoa_id = '6c000000-0000-0000-0000-000000000001'),
-  'pessoa PJ: quem não vê o PJ não vê o papel dela');
+select pg_temp.ok(exists (select 1 from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001' and documento = '11144477735')
+                  and exists (select 1 from erp.pessoa_papeis where pessoa_id = '6c000000-0000-0000-0000-000000000001'),
+  'pessoa PJ: o cadastro aberto, quem não vê o PJ vê a pessoa e o papel');
+select pg_temp.ok((select pj = 'pj' from api.fornecedores('Fulano PJ') where id = '6c000000-0000-0000-0000-000000000001')
+                  and exists (select 1 from api.fornecedores('') where pj is null)
+                  and not exists (select 1 from api.fornecedores('') f join erp.pessoas p on p.id = f.id where (f.pj is null) = p.restrita),
+  'pessoa PJ: a busca de fornecedores marca o credor PJ, e o comum não');
+-- mas não altera, não apaga e não põe papel nela
 select pg_temp.falha($$update erp.pessoas set email = 'outro@exemplo.com' where id = '6c000000-0000-0000-0000-000000000001'$$,
   'pessoa PJ: quem não vê o PJ não altera a pessoa');
--- nem usa a pessoa como credor, mesmo sabendo o id (a chave estrangeira não passa pelo RLS)
-select pg_temp.erro_igual(format($$insert into erp.titulos (empresa_id, tipo, pessoa_id, emissao, competencia, valor)
-  values (%L, 'avulso', '6c000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-01', 10)$$, :'spe'),
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não lança título para ela');
-select pg_temp.erro_igual(format($$insert into erp.documentos_fiscais (empresa_id, emitente_id, tipo, numero, emissao, competencia, valor_bruto)
-  values (%L, '6c000000-0000-0000-0000-000000000001', 'recibo', 'PJ-9', '2026-12-01', '2026-12-01', 10)$$, :'spe'),
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não lança nota dela');
-select pg_temp.erro_igual(format($$insert into erp.compromissos (empresa_id, tipo, pessoa_id, descricao, inicio, valor_total)
-  values (%L, 'avulsa', '6c000000-0000-0000-0000-000000000001', 'x', '2026-12-01', 10)$$, :'spe'),
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não faz contrato com ela');
--- trocar o credor de um título para a pessoa PJ também é barrado
+select pg_temp.falha($$insert into erp.pessoa_papeis (pessoa_id, papel) values ('6c000000-0000-0000-0000-000000000001', 'cliente')$$,
+  'pessoa PJ: quem não vê o PJ não põe papel nela');
+select pg_temp.falha($$delete from erp.pessoa_papeis where pessoa_id = '6c000000-0000-0000-0000-000000000001'$$,
+  'pessoa PJ: quem não vê o PJ não tira papel dela');
+update erp.pessoas set telefone = '11999990000' where not exists (select 1 from erp.empresas e where e.pessoa_id = pessoas.id);
+select pg_temp.falha($$delete from erp.pessoas where nome = 'Fulano PJ'$$, 'pessoa PJ: quem não vê o PJ não apaga a pessoa');
 select pg_temp.sis();
-insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
-  ('6c000000-0000-0000-0000-000000000002', :'spe', 'avulso', '10000000-0000-0000-0000-000000000007', '2026-12-01', '2026-12-01', 10);
+select pg_temp.ok((select telefone is null from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001')
+                  and (select telefone = '11999990000' from erp.pessoas where id = '10000000-0000-0000-0000-000000000007'),
+  'pessoa PJ: o update sem filtro de quem não vê o PJ muda as outras e não a pessoa PJ');
+-- quem não vê o PJ lança despesa comum para a pessoa PJ (o reembolso fica exposto no centro)
 select pg_temp.como_dono(:'gestor');
-select pg_temp.erro_igual($$update erp.titulos set pessoa_id = '6c000000-0000-0000-0000-000000000001' where id = '6c000000-0000-0000-0000-000000000002'$$,
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: trocar o credor para a pessoa PJ é barrado');
--- o designado usa a pessoa
-select pg_temp.como_dono(:'analista');
 insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
-  ('6c000000-0000-0000-0000-000000000003', :'spe', 'avulso', '6c000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-01', 10);
-select pg_temp.ok(true, 'pessoa PJ: o designado lança título para a pessoa PJ');
--- o mesmo vale para previsão, pagamento, empresa do grupo, sócio e órgão da retenção
+  ('6c000000-0000-0000-0000-000000000006', :'spe', 'avulso', '6c000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-01', 10);
+insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+  values ('6c000000-0000-0000-0000-000000000006', :'ne_vm', :'cc_obra', pg_temp.nat('04.01'), 100);
+insert into erp.previsoes (empresa_id, origem, pessoa_id, nucleo_economico_id, centro_custo_id, natureza_id, competencia, data_prevista, valor)
+  values (:'spe', 'manual', '6c000000-0000-0000-0000-000000000001', :'ne_vm', :'cc_obra', pg_temp.nat('04.01'), '2026-12-01', '2026-12-20', 10);
+insert into erp.documentos_fiscais (empresa_id, emitente_id, tipo, numero, emissao, competencia, valor_bruto)
+  values (:'spe', '6c000000-0000-0000-0000-000000000001', 'recibo', 'PJ-11', '2026-12-01', '2026-12-01', 10);
+insert into erp.compromissos (empresa_id, tipo, pessoa_id, descricao, inicio, valor_total)
+  values (:'spe', 'avulsa', '6c000000-0000-0000-0000-000000000001', 'x', '2026-12-01', 10);
+select pg_temp.ok(true, 'pessoa PJ: quem não vê o PJ lança título, previsão, nota e contrato de natureza comum para a pessoa PJ');
+-- e o título mostra o selo Credor PJ
+select pg_temp.como(:'gestor');
+select pg_temp.ok(erp.credor_pj('6c000000-0000-0000-0000-000000000006') = 'pj'
+                  and exists (select 1 from api.credores_pj() where id = '6c000000-0000-0000-0000-000000000006' and pj = 'pj'),
+  'pessoa PJ: o título da pessoa PJ tem o selo Credor PJ');
+-- empresa do grupo, sócio e órgão da retenção continuam só com quem vê o PJ
 select pg_temp.como_dono(:'gestor');
-select pg_temp.erro_igual(format($$insert into erp.previsoes (empresa_id, origem, pessoa_id, nucleo_economico_id, centro_custo_id, natureza_id, competencia, data_prevista, valor)
-  values (%L, 'manual', '6c000000-0000-0000-0000-000000000001', %L, %L, %L, '2026-12-01', '2026-12-20', 10)$$, :'spe', :'ne_vm', :'cc_obra', pg_temp.nat('04.01')),
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não lança previsão dela');
-select pg_temp.erro_igual(format($$insert into erp.pagamentos (empresa_id, conta_id, pessoa_id, nucleo_economico_id, centro_custo_id, data, valor)
-  values (%L, %L, '6c000000-0000-0000-0000-000000000001', %L, %L, '2026-12-01', 10)$$, :'spe', :'conta_spe', :'ne_vm', :'cc_obra'),
-  'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não paga a ela');
 select pg_temp.erro_igual(format($$insert into erp.participacoes (empresa_id, socio_id, percentual, inicio) values (%L, '6c000000-0000-0000-0000-000000000001', 1, '2026-12-01')$$, :'holding'),
   'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não a põe como sócia');
 select pg_temp.sis();
@@ -8870,39 +8872,56 @@ select pg_temp.erro_igual($$insert into erp.documento_retencoes (documento_id, i
   'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não a põe como órgão da retenção');
 select pg_temp.erro_igual($$insert into erp.empresas (pessoa_id, tipo) values ('6c000000-0000-0000-0000-000000000001', 'spe')$$,
   'Pessoa PJ só o master e os designados usam', 'pessoa PJ: quem não vê o PJ não a põe como empresa do grupo');
--- quem não vê o PJ não põe papel nela, nem a alcança por update ou delete sem filtro
-select pg_temp.como(:'gestor');
-select pg_temp.falha($$insert into erp.pessoa_papeis (pessoa_id, papel) values ('6c000000-0000-0000-0000-000000000001', 'cliente')$$,
-  'pessoa PJ: quem não vê o PJ não põe papel nela');
-update erp.pessoas set telefone = '11999990000' where not exists (select 1 from erp.empresas e where e.pessoa_id = pessoas.id);
-select pg_temp.falha($$delete from erp.pessoas where nome = 'Fulano PJ'$$, 'pessoa PJ: quem não vê o PJ não apaga a pessoa');
-select pg_temp.sis();
-select pg_temp.ok((select telefone is null from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001')
-                  and (select telefone = '11999990000' from erp.pessoas where id = '10000000-0000-0000-0000-000000000007'),
-  'pessoa PJ: o update sem filtro de quem não vê o PJ muda as outras e não a pessoa PJ');
--- pessoa PJ só em lançamento de PJ, nem pelo designado
+-- a marca de remuneração: só o master põe; vale para o galho de baixo
+select pg_temp.como(:'ti');
+select pg_temp.erro_igual($$update erp.naturezas set remuneracao = true where codigo = '04'$$,
+  'A marca de remuneração da natureza só o master muda', 'pessoa PJ: o administrador não marca natureza de remuneração');
+select pg_temp.como(:'diretor');
+update erp.naturezas set remuneracao = true where codigo = '04';
+select pg_temp.ok(erp.natureza_remuneracao(pg_temp.nat('04.01')) and not erp.natureza_remuneracao(pg_temp.nat('05.01.01')),
+  'pessoa PJ: o master marca o galho de remuneração, e a natureza de baixo herda');
+select pg_temp.ok((select remuneracao from api.naturezas_lancaveis(:'ne_vm', :'cc_obra', null) where id = pg_temp.nat('04.01')),
+  'pessoa PJ: a lista de naturezas lançáveis diz qual é de remuneração');
+-- a natureza de remuneração não entra no lançamento da pessoa PJ, nem pelo designado
 select pg_temp.como_dono(:'analista');
 select pg_temp.erro_igual(format($$insert into erp.previsoes (empresa_id, origem, pessoa_id, nucleo_economico_id, centro_custo_id, natureza_id, competencia, data_prevista, valor)
   values (%L, 'manual', '6c000000-0000-0000-0000-000000000001', %L, %L, %L, '2026-12-01', '2026-12-20', 10)$$, :'spe', :'ne_vm', :'cc_obra', pg_temp.nat('04.01')),
-  'Pessoa PJ só em lançamento de PJ: a natureza tem de ser restrita', 'pessoa PJ: previsão de natureza comum não usa a pessoa PJ');
+  'Credor PJ não recebe por natureza de remuneração: a remuneração do PJ vai na natureza restrita', 'pessoa PJ: previsão de natureza de remuneração não usa a pessoa PJ');
 select pg_temp.erro_igual(format($$insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
-  values ('6c000000-0000-0000-0000-000000000003', %L, %L, %L, 100)$$, :'ne_vm', :'cc_obra', pg_temp.nat('04.01')),
-  'Pessoa PJ só em lançamento de PJ: a natureza tem de ser restrita', 'pessoa PJ: título da pessoa PJ não ganha linha de natureza comum');
+  values ('6c000000-0000-0000-0000-000000000006', %L, %L, %L, 100)$$, :'ne_vm', :'cc_obra', pg_temp.nat('04.02')),
+  'Credor PJ não recebe por natureza de remuneração: a remuneração do PJ vai na natureza restrita', 'pessoa PJ: título da pessoa PJ não ganha linha de natureza de remuneração');
+select pg_temp.erro_igual($$update erp.titulo_rateios set natureza_id = pg_temp.nat('04.02') where titulo_id = '6c000000-0000-0000-0000-000000000006'$$,
+  'Credor PJ não recebe por natureza de remuneração: a remuneração do PJ vai na natureza restrita', 'pessoa PJ: a linha não troca para natureza de remuneração');
+-- título com linha de remuneração não passa para a pessoa PJ
 select pg_temp.sis();
+insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
+  ('6c000000-0000-0000-0000-000000000002', :'spe', 'avulso', '10000000-0000-0000-0000-000000000007', '2026-12-01', '2026-12-01', 10);
 insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
   values ('6c000000-0000-0000-0000-000000000002', :'ne_vm', :'cc_obra', pg_temp.nat('04.01'), 100);
-select pg_temp.como_dono(:'analista');
+select pg_temp.como_dono(:'gestor');
 select pg_temp.erro_igual($$update erp.titulos set pessoa_id = '6c000000-0000-0000-0000-000000000001' where id = '6c000000-0000-0000-0000-000000000002'$$,
-  'Pessoa PJ só em lançamento de PJ: a natureza tem de ser restrita', 'pessoa PJ: título com linha comum não passa para a pessoa PJ');
--- a auditoria de título e previsão de PJ e de natureza restrita (linhas de parcela_pagamentos, sienge_previsoes e
--- naturezas_liberadas, escritas como o dono da auditoria): o TI sem designação não lê; a do título comum, lê
+  'Credor PJ não recebe por natureza de remuneração: a remuneração do PJ vai na natureza restrita', 'pessoa PJ: título com linha de remuneração não passa para a pessoa PJ');
+-- o designado lança a remuneração do PJ na natureza restrita
 select pg_temp.sis();
 update erp.naturezas set restrita = true where codigo = '05.01.04';
 select pg_temp.nat('05.01.04') as nat_pj \gset
 select pg_temp.ok(erp.natureza_restrita(:'nat_pj') and not erp.natureza_restrita(pg_temp.nat('04.01')),
   'pessoa PJ: (teste) há natureza restrita, e a 04.01 não é');
+select pg_temp.como_dono(:'analista');
+insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
+  ('6c000000-0000-0000-0000-000000000003', :'spe', 'avulso', '6c000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-01', 10);
 insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
   values ('6c000000-0000-0000-0000-000000000003', :'ne_vm', :'cc_mkt', :'nat_pj', 100);
+select pg_temp.ok(true, 'pessoa PJ: o designado lança a remuneração do PJ na natureza restrita');
+-- quem não vê o PJ não vê esse título, nem o selo dele
+select pg_temp.como(:'gestor');
+select pg_temp.ok(not exists (select 1 from erp.titulos where id = '6c000000-0000-0000-0000-000000000003')
+                  and erp.credor_pj('6c000000-0000-0000-0000-000000000003') is null
+                  and not exists (select 1 from api.credores_pj() where id = '6c000000-0000-0000-0000-000000000003'),
+  'pessoa PJ: quem não vê o PJ não vê o título da remuneração do PJ, nem o selo dele');
+-- a auditoria de título e previsão de PJ e de natureza restrita (linhas de parcela_pagamentos, sienge_previsoes e
+-- naturezas_liberadas, escritas como o dono da auditoria): o TI sem designação não lê; a do título comum, lê
+select pg_temp.sis();
 insert into erp.previsoes (id, empresa_id, origem, pessoa_id, nucleo_economico_id, centro_custo_id, natureza_id, competencia, data_prevista, valor)
   values ('6c000000-0000-0000-0000-000000000005', :'spe', 'manual', '6c000000-0000-0000-0000-000000000001', :'ne_vm', :'cc_mkt', :'nat_pj', '2026-12-01', '2026-12-20', 10);
 set local role erp_auditoria;
@@ -8937,13 +8956,14 @@ select pg_temp.ok(exists (select 1 from erp.auditoria where tabela = 'pessoas' a
 select pg_temp.como(:'analista');
 select pg_temp.erro_igual($$update erp.pessoas set restrita = false where id = '6c000000-0000-0000-0000-000000000001'$$,
   'A marca de PJ da pessoa só o master muda', 'pessoa PJ: o designado não tira a marca');
+select pg_temp.falha($$update erp.naturezas set remuneracao = false where codigo = '04'$$, 'pessoa PJ: o designado não tira a marca de remuneração');
 select pg_temp.como(:'gestor');
 select pg_temp.erro_igual($$update erp.pessoas set restrita = true where id = '10000000-0000-0000-0000-000000000007'$$,
   'A marca de PJ da pessoa só o master muda', 'pessoa PJ: quem não é master não marca pessoa comum');
 select pg_temp.como(:'diretor');
 update erp.pessoas set restrita = false where id = '6c000000-0000-0000-0000-000000000001';
 select pg_temp.como(:'gestor');
-select pg_temp.ok(exists (select 1 from erp.pessoas where id = '6c000000-0000-0000-0000-000000000001'), 'pessoa PJ: o master tira a marca e a pessoa volta a aparecer');
+select pg_temp.ok(erp.credor_pj('6c000000-0000-0000-0000-000000000006') is null, 'pessoa PJ: o master tira a marca e o selo sai');
 select pg_temp.volta();
 rollback;
 select pg_temp.sis();
@@ -10613,9 +10633,10 @@ select pg_temp.ok((select p.restrita and not p.sem_classe from erp.pessoas p joi
 select pg_temp.ok(erp._classe_emitente('33000167000101') is null and erp._classe_emitente('06990590000123') = 'pj',
   'credores: a pessoa escondida só por falta de classe não conta como PJ (a NFS-e dela vai à triagem)');
 select pg_temp.como(:'analista');
-select pg_temp.ok(not exists (select 1 from api.fornecedores('33000167')) and not exists (select 1 from api.fornecedores('Sem classe'))
-                  and exists (select 1 from api.fornecedores('11444777')),
-  'credores: quem não vê o PJ não acha o credor sem classe, nem pelo CNPJ nem pelo nome');
+-- desde 2/12/2026 o cadastro é aberto (migration 20261202000600): quem não vê o PJ acha o credor sem classe, marcado
+select pg_temp.ok((select pj = 'sem_classe' from api.fornecedores('33000167')) and (select pj = 'sem_classe' from api.fornecedores('Sem classe'))
+                  and (select pj is null from api.fornecedores('11444777')),
+  'credores: quem não vê o PJ acha o credor sem classe, com a marca de sem classificação');
 select pg_temp.falha($$update erp.pessoas set restrita = false, sem_classe = false where documento = '33000167000101'$$,
   'credores: ninguém solta à mão a pessoa sem classe');
 select pg_temp.ok(pg_temp.erro_como_dono($$update erp.pessoas set restrita = false, sem_classe = false where documento = '45997418000153'$$)
@@ -11261,8 +11282,8 @@ select pg_temp.erro_igual($$select api.criar_empresa('33.333.333/0001-33', 'OUTR
   'Já existe uma empresa do grupo com este CNPJ', 'nova empresa: CNPJ de empresa do grupo é recusado');
 select pg_temp.ok(api.criar_empresa('77777777000191', 'QUALQUER', null, 'spe', null) is null,
   'nova empresa: pessoa restrita (PJ) não vira empresa (a tela recebe nulo)');
-select pg_temp.ok(not exists (select 1 from erp.pessoas where documento = '77777777000191'),
-  'nova empresa (S-150): depois da tentativa, AF continua sem ver a pessoa restrita');
+select pg_temp.ok((select restrita from erp.pessoas where documento = '77777777000191'),
+  'nova empresa (S-150): depois da tentativa, a pessoa continua restrita (o cadastro é aberto desde 2/12/2026)');
 select pg_temp.ok(not exists (select 1 from erp.empresas e where e.apelido = 'QUALQUER'),
   'nova empresa (S-150): a tentativa com CNPJ restrito não cria empresa');
 select pg_temp.erro_igual($$select api.criar_empresa('55555555000191', 'SPE NOVA LTDA', null, 'banco', null)$$,
