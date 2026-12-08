@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alerta, COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Tiles, Vazio, type Linha } from '../components/Comum';
+import { useDecisao } from '../components/Decisao';
 import { data, hojeISO, reais, reais0 } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
 import { mensagemErro, rpc } from '../lib/supabase';
@@ -58,6 +59,7 @@ export function Contratos() {
   const cq = useQuery({ queryKey: ['conta', pg.id], queryFn: () => rpc<ContaCadastro | null>('conta', { p_id: pg.id }), enabled: Boolean(pg.id) });
   const cad = cq.data, pag = pagDoBanco(cad?.pagamento);
   const sel = pg.id ? (q.data ?? []).find(c => c.id === pg.id) : undefined;
+  const dc = useDecisao('contrato', sel?.id);
   return (
     <>
       <div className="f-pag">
@@ -82,10 +84,11 @@ export function Contratos() {
       </div>
       {pg.id && (
         sel ? (
-          <Gaveta titulo={sel.fornecedor ?? sel.descricao} sub={sit(sel)} fechar={pg.fechar}>
+          <Gaveta key={sel.id} titulo={sel.fornecedor ?? sel.descricao} sub={sit(sel)} fechar={pg.fechar} pe={dc?.pe}>
             {sel.posso_alterar && <div className="lt-lin"><button className="btn sm" onClick={() => abrir('alterar')}><Ic n="edit" s={18} />Alterar</button></div>}
             <div className="big num">{valor(sel)}{sel.periodicidade && <span className="sec" style={{ fontSize: 16, marginLeft: 8 }}>{PER[sel.periodicidade]}</span>}</div>
-            {ativo(sel) && sel.aprovado === false && <Alerta c="at" t="Cadastro em aprovação" />}
+            {dc?.bloco}
+            {ativo(sel) && sel.aprovado === false && !dc && <Alerta c="at" t="Cadastro em aprovação" />}
             {pagaOutro(pag, cad?.fornecedor?.documento) && <Alerta c="cr" t={`Paga a outra pessoa, não ao fornecedor: ${pag?.excecao}`} />}
             <Kv l={[
               ['Tipo', TIPO[sel.tipo]],

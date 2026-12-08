@@ -3,6 +3,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Alerta, COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Tiles, Vazio, type Cor, type CorChip, type Linha } from '../components/Comum';
+import { useDecisao } from '../components/Decisao';
 import { data, dataCurta, mes, reais } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
 import { mensagemErro, rpc } from '../lib/supabase';
@@ -52,6 +53,7 @@ export function Previsoes() {
     };
   };
   const sel = pg.id ? (q.data ?? []).find(p => p.id === pg.id) : undefined;
+  const dc = useDecisao('previsao', sel?.id);
   return (
     <>
       <div className="f-pag">
@@ -72,8 +74,9 @@ export function Previsoes() {
       </div>
       {pg.id && (
         sel ? (
-          <Gaveta titulo={nome(sel)} sub={<Chip t={SIT[grupoDe(sel)][0]} c={SIT[grupoDe(sel)][1]} />} fechar={pg.fechar}>
+          <Gaveta key={sel.id} titulo={nome(sel)} sub={<Chip t={SIT[grupoDe(sel)][0]} c={SIT[grupoDe(sel)][1]} />} fechar={pg.fechar} pe={dc?.pe}>
             <div className="big num">{reais(sel.valor)}</div>
+            {dc?.bloco}
             {sel.situacao === 'aberta' && sel.saldo != null && Number(sel.saldo) !== Number(sel.valor) && <Alerta c="at" t={`Saldo ${reais(sel.saldo)}`} />}
             <Kv l={[
               ['Previsto para', data(sel.data_prevista)],

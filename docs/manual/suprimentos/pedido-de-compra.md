@@ -111,7 +111,7 @@ Clicar no pedido abre a ficha: valor, lançado em notas, saldo, como paga, itens
 
 ![Nota do pedido](../imagens/suprimentos/nota-do-pedido.png)
 
-O pedido em aprovação aparece em **Para aprovar** com o tipo "Pedido de compra", uma linha por pedido. A nota dispensada aparece lá como **Ateste**, só para quem atesta: o botão é "Atestar o recebimento", e a ficha explica que o título veio do pedido aprovado. Pedido e ateste não entram em "Vencem esta semana" nem em "Vencidos".
+O pedido em aprovação se aprova em **Suprimentos**, não no Financeiro (Moises, 8/dez/2026): quem tem a vez vê o pedido na **caixa Para aprovar do perfil** (clique na sua foto, no canto de cima) e, ao abrir o pedido, a gaveta dele já mostra **Aprovar** e **Recusar**, com a justificativa da recusa ali mesmo. O pedido também aparece na lista completa da caixa ("Abrir a lista") com o tipo "Pedido de compra", uma linha por pedido; o clique nele abre a gaveta do pedido em Suprimentos. A nota dispensada aparece lá como **Ateste**, só para quem atesta: o botão é "Atestar o recebimento", e a ficha explica que o título veio do pedido aprovado. Pedido e ateste não entram em "Vencem esta semana" nem em "Vencidos".
 
 ![Ateste do recebimento](../imagens/suprimentos/ateste.png)
 

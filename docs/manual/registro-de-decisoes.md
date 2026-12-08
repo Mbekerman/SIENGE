@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 8/dez/2026 | O Para aprovar sai do menu e vira a caixa de aprovações no perfil de cada pessoa; o pedido de compra se aprova em Suprimentos; a gaveta de qualquer item na vez da pessoa já tem Aprovar e Recusar | [Aprovações](transversais/aprovacoes.md#outras-regras-já-decididas) |
 | 8/dez/2026 | As telas do ERP se atualizam sozinhas, sem F5: o Para aprovar e as listas mostram o que entrou ou saiu em segundos; quem foi liberado entra em até 30 segundos sem sair e entrar | [Aprovações](transversais/aprovacoes.md#outras-regras-já-decididas) |
 | 8/dez/2026 | O gestor que lança dispensa a própria fase de aprovação, em qualquer centro; se a aprovação pede dois gestores juntos, a do outro continua; as outras fases continuam e quem lançou não aprova | [Aprovações](transversais/aprovacoes.md) |
 | 2/dez/2026 | Pedido de compra, título: puxa tudo do pedido e desconta do saldo; dispensado da aprovação só com mesmo fornecedor e rateio, saldo, nota anexada, forma aprovada e conferência do boleto/PIX limpa (PJ nunca); o recebimento é atestado por outra pessoa | [Pedido de compra](suprimentos/pedido-de-compra.md) |
