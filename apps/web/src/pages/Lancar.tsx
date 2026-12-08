@@ -336,10 +336,15 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
 
         <section className="lt-sec"><h3>Documento</h3><div className="kv lt-kv">
           <Campo r="Empresa">
-            <select className={`lt-in ${tentou && !empresa ? 'err' : ''}`} value={empresa} onChange={e => { mao('empresa'); setEmpresa(e.target.value); setLinhas([novaLinha()]); }}>
-              <option value="">Escolha quem recebe a nota</option>
-              {o.empresas.map(e => <option key={e.id} value={e.id} title={e.razao_social}>{e.nome}{e.documento ? ` · ${documento(e.documento)}` : ''}</option>)}
-            </select>
+            {ped
+              // nota do pedido: a empresa é a do pedido (o banco recusa outra: "O contrato é de outra empresa"; Moises, 8/12/2026)
+              ? <div className="pc-emp"><span className="lt-in lt-fixo">{ped.empresa_nome ?? 'Empresa do pedido'}{emp?.documento ? ` · ${documento(emp.documento)}` : ''}</span>
+                  <span className="sec peq">Vem do pedido {ped.numero}: a nota do pedido é sempre da empresa dele.</span>
+                  {!emp && <Alerta c="cr" t={`Você não lança na empresa ou nas áreas deste pedido, então não lança a nota dele. Peça a quem lança em ${ped.empresa_nome ?? 'a empresa do pedido'}.`} />}</div>
+              : <select className={`lt-in ${tentou && !empresa ? 'err' : ''}`} value={empresa} onChange={e => { mao('empresa'); setEmpresa(e.target.value); setLinhas([novaLinha()]); }}>
+                  <option value="">Escolha quem recebe a nota</option>
+                  {o.empresas.map(e => <option key={e.id} value={e.id} title={e.razao_social}>{e.nome}{e.documento ? ` · ${documento(e.documento)}` : ''}</option>)}
+                </select>}
           </Campo>
           <Campo r="Fornecedor"><BuscaFornecedor key={buscaForn} inicial={buscaForn} v={forn} erro={tentou && !forn} mudar={f => { mao('forn'); escolherForn(f); }} /></Campo>
           <Campo r="Documento">

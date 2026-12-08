@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { pdfCriptografado, senhasCandidatas, tentarSenhas, tipoPelosBytes } from './arquivo.ts';
 import { conferirLinha } from './boleto.ts';
-import { type Bucket, type Deps, Recusa, abrirComSenha, baixar, pedidoIdentificar, subir } from './fluxo.ts';
+import { type Bucket, type Deps, Recusa, abrirComSenha, baixar, guardar, pedidoIdentificar, subir } from './fluxo.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { chaveValida, cnpjValido, converter, copiaColaValido, cpfValido, ESQUEMA, lerComIaDetalhe, mascara, MODELO, RESERVA,
   vaiParaReserva, ErroLeitura } from './ia.ts';
@@ -204,6 +204,14 @@ test('subir: registra com o login, guarda com o id, lê e identifica, nessa orde
   assert.equal(r.anexo.nome, 'nota.xml'); assert.equal(r.anexo.tipo_mime, 'application/xml');
   assert.deepEqual(r.identificacao, { recebido: { tomador: '44555666000199', emitente: '11222333000181', tipo: 'nfe', numero: '1234',
     serie: '1', valor: 1500.5, emissao: '2026-11-03', vencimento: '2026-12-03', pedido: null } });
+});
+
+test('guardar (anexo do pedido): registra e guarda, sem ler nem identificar', async () => {
+  const { deps, chamadas } = falsos();
+  const r = await guardar(deps, 'ok', 'Orçamento.pdf', Buffer.from('%PDF-1.7 x'));
+  assert.deepEqual(chamadas, ['registrar_anexo ok', 'gravar 00000000-0000-4000-8000-000000000001']);
+  assert.equal(r.leitura, null); assert.equal(r.identificacao, null); assert.equal(r.anexo.tipo_mime, 'application/pdf');
+  await assert.rejects(guardar(deps, 'ok', 'a.exe', Buffer.from('MZ')), (e: Recusa) => e.status === 415);
 });
 
 test('subir: sem login válido não guarda nem chama a IA', async () => {

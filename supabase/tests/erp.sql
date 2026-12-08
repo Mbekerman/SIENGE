@@ -12116,5 +12116,122 @@ select pg_temp.ok(not exists (select 1 from jsonb_array_elements(api.identificar
   'pedido na nota: o pedido encerrado ou cancelado não é candidato');
 rollback;
 
+\echo '# anexos do pedido de compra, com descrição (Moises, 8/12/2026)'
+begin;
+select pg_temp.sis();
+insert into erp.alcadas_pedido (id, centro_custo_id, natureza_id, ate, fases, dispensa_titulo)
+values ('8a000000-0000-0000-0000-000000000041', :'cc_mkt', pg_temp.nat('05.01.04'), 5000, array['P:' || :'diretor2'], false);
+select pg_temp.volta();
+select pg_temp.como(:'analista');
+create temp table ped6 as select jsonb_build_object(
+  'empresa', :'spe', 'fornecedor', '10000000-0000-0000-0000-000000000008', 'descricao', 'Painéis da feira',
+  'rateio', jsonb_build_array(jsonb_build_object('nucleo', :'ne_vm', 'centro', :'cc_mkt', 'natureza', pg_temp.nat('05.01.04'), 'percentual', 100)),
+  'itens', '[{"descricao": "Painel", "quantidade": 2, "preco_unitario": 100}]'::jsonb,
+  'parcelas', '[{"data": "2026-12-20", "valor": 200}]'::jsonb) j;
+grant select on ped6 to public;
+select api.salvar_pedido((select j from ped6)) as pa \gset
+set constraints all immediate; set constraints all deferred;
+select (api.registrar_anexo('Orçamento A.pdf', 'application/pdf', 1000, repeat('6', 64))->>'id') as oa \gset
+select (api.registrar_anexo('Proposta B.png', 'image/png', 2000, repeat('7', 64))->>'id') as ob \gset
+select api.descrever_anexo(:'ob', '  Proposta do segundo fornecedor  ');
+select pg_temp.ok((select descricao = 'Proposta do segundo fornecedor' from erp.anexos where id = :'ob'),
+  'anexo do pedido: quem subiu descreve o anexo solto (sem espaços nas pontas)');
+select api.anexar_pedido(:'pa', jsonb_build_array(jsonb_build_object('id', :'oa', 'descricao', 'Orçamento escolhido'), jsonb_build_object('id', :'ob')));
+select pg_temp.ok((select count(*) = 2 and bool_and(compromisso_em is not null and documento_id is null) from erp.anexos where compromisso_id = :'pa')
+                  and (select jsonb_array_length(j->'anexos') = 2 and j->'anexos'->0->>'descricao' = 'Orçamento escolhido'
+                              and j->'anexos'->1->>'descricao' = 'Proposta do segundo fornecedor' and j->'anexos'->0->>'enviado_por' is not null
+                              and (j->>'posso_tirar_anexo')::boolean from api.pedido(:'pa') j)
+                  and not exists (select 1 from api.meus_anexos_soltos() where id in (:'oa', :'ob')),
+  'anexo do pedido: liga ao pedido com a descrição de cada um; o detalhe mostra, e saem dos soltos');
+select pg_temp.erro_igual(format($$select api.anexar_pedido(%L, jsonb_build_array(jsonb_build_object('id', %L)))$$, :'pa', :'oa'),
+  'Anexo não encontrado ou já ligado', 'anexo do pedido: a ligação é uma vez só');
+select pg_temp.erro_igual(format($$update erp.anexos set compromisso_id = null where id = %L$$, :'oa'),
+  'Anexo do pedido não muda: só a descrição', 'anexo do pedido: não se desliga do pedido por update direto');
+select pg_temp.erro_igual(format($$update erp.anexos set leitura = '{}' where id = %L$$, :'oa'),
+  'Anexo do pedido não muda: só a descrição', 'anexo do pedido: a leitura não muda');
+select pg_temp.erro_igual(format($$update erp.anexos set sha256 = %L where id = %L$$, repeat('8', 64), :'oa'),
+  'O arquivo do anexo não muda: suba outro', 'anexo do pedido: o arquivo não muda');
+-- o lançamento do título não leva o anexo do pedido para a nota
+select pg_temp.erro_igual(format($$select erp._ligar_anexos(gen_random_uuid(), jsonb_build_array(%L))$$, :'oa'),
+  'Anexo não encontrado ou já ligado a outra nota', 'anexo do pedido: não vira anexo de nota');
+-- antes de votarem: corrige a descrição e tira
+select api.descrever_anexo(:'oa', 'Orçamento final');
+select pg_temp.ok((select descricao = 'Orçamento final' from erp.anexos where id = :'oa'), 'anexo do pedido: antes do voto, a descrição se corrige');
+select (api.registrar_anexo('errado.pdf', 'application/pdf', 10, repeat('9', 64))->>'id') as oc \gset
+select api.anexar_pedido(:'pa', jsonb_build_array(jsonb_build_object('id', :'oc', 'descricao', 'Arquivo errado')));
+select api.tirar_anexo_pedido(:'oc');
+select pg_temp.ok(not exists (select 1 from erp.anexos where id = :'oc'), 'anexo do pedido: antes do voto, quem lança no pedido tira o anexo');
+-- quem só consulta e quem não lança no pedido não ligam, não descrevem, não tiram
+select pg_temp.como(:'leitor');
+select pg_temp.falha(format($$select api.anexar_pedido(%L, jsonb_build_array(jsonb_build_object('id', %L)))$$, :'pa', :'oa'),
+  'anexo do pedido: quem só consulta não liga anexo');
+select pg_temp.falha(format($$select api.descrever_anexo(%L, 'x')$$, :'oa'), 'anexo do pedido: quem só consulta não muda a descrição');
+select pg_temp.falha(format($$select api.tirar_anexo_pedido(%L)$$, :'oa'), 'anexo do pedido: quem só consulta não tira anexo');
+-- o anexo de outra pessoa, solto, não se liga
+select pg_temp.como(:'gestor');
+select (api.registrar_anexo('do gestor.pdf', 'application/pdf', 10, repeat('5', 64))->>'id') as og \gset
+select pg_temp.como(:'analista');
+select pg_temp.erro_igual(format($$select api.anexar_pedido(%L, jsonb_build_array(jsonb_build_object('id', %L)))$$, :'pa', :'og'),
+  'Anexo não encontrado ou já ligado', 'anexo do pedido: só o anexo que a própria pessoa subiu');
+-- quem vê: o anexo segue o pedido, usuário por usuário
+select pg_temp.como(null);
+create temp table anexo_ped as select :'oa'::uuid as anx, :'pa'::uuid as ped;
+grant select on anexo_ped to public;
+do $$
+declare r record; i record; n int := 0;
+begin
+  select * into i from anexo_ped;
+  for r in select u.id::text as id from erp.usuarios u where u.ativo loop
+    perform pg_temp.como(r.id);
+    if (exists (select 1 from erp.anexos where id = i.anx) or api.anexo(i.anx) is not null)
+       is distinct from exists (select 1 from erp.compromissos where id = i.ped) then
+      raise exception 'FALHOU: % vê o anexo sem ver o pedido, ou o contrário', r.id; end if;
+    if not exists (select 1 from erp.compromissos where id = i.ped) then n := n + 1; end if;
+  end loop;
+  perform pg_temp.como(null);
+  if n = 0 then raise exception 'FALHOU: (teste) todos veem o pedido'; end if;
+end $$;
+select pg_temp.ok(true, 'anexo do pedido: para cada usuário, vê o anexo quem vê o pedido, e só ele');
+-- depois do primeiro voto: o anexo e a descrição ficam; dá para acrescentar
+select pg_temp.como(:'diretor2');
+select api.decidir('pedido', :'pa', 'aprovar');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.como(:'analista');
+select pg_temp.erro_igual(format($$select api.descrever_anexo(%L, 'outra')$$, :'oa'),
+  'Anexo não encontrado, ou o pedido já tem voto: a descrição não muda mais', 'anexo do pedido: depois do voto, a descrição fica');
+select pg_temp.erro_igual(format($$select api.tirar_anexo_pedido(%L)$$, :'oa'),
+  'Anexo não encontrado, ou o pedido já tem voto: o anexo fica', 'anexo do pedido: depois do voto, o anexo fica');
+delete from erp.anexos where id = :'oa';
+select pg_temp.ok(exists (select 1 from erp.anexos where id = :'oa'), 'anexo do pedido: depois do voto, nem o delete direto tira');
+select (api.registrar_anexo('Contrato assinado.pdf', 'application/pdf', 10, repeat('4', 64))->>'id') as od \gset
+select api.anexar_pedido(:'pa', jsonb_build_array(jsonb_build_object('id', :'od', 'descricao', 'Contrato assinado')));
+set constraints all immediate; set constraints all deferred;
+select pg_temp.ok((select estado = 'aprovado' from api.pedidos() where id = :'pa')
+                  and (select jsonb_array_length(j->'anexos') = 3 and not (j->>'posso_tirar_anexo')::boolean from api.pedido(:'pa') j),
+  'anexo do pedido: aprovado, acrescentar anexo não volta à aprovação');
+-- PJ: com a natureza restrita, quem não é designado deixa de ver o anexo
+select pg_temp.sis();
+update erp.naturezas set restrita = true where codigo = '05.01.04';
+select pg_temp.como(:'diretor2');
+select pg_temp.ok(not exists (select 1 from erp.anexos where id = :'oa') and api.anexo(:'oa') is null,
+  'anexo do pedido: no pedido PJ, quem não é designado não vê o anexo');
+-- encerrado: não liga mais
+select pg_temp.como(:'analista');
+select pg_temp.sis();
+update erp.naturezas set restrita = false where codigo = '05.01.04';
+select pg_temp.volta();
+select api.encerrar_pedido(:'pa');
+select (api.registrar_anexo('tarde.pdf', 'application/pdf', 10, repeat('3', 64))->>'id') as oe \gset
+select pg_temp.erro_igual(format($$select api.anexar_pedido(%L, jsonb_build_array(jsonb_build_object('id', %L)))$$, :'pa', :'oe'),
+  'Pedido não encontrado, encerrado ou sem permissão para alterar', 'anexo do pedido: no pedido encerrado não entra anexo');
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(not prosecdef) from pg_proc where oid in ('api.anexar_pedido(uuid, jsonb)'::regprocedure,
+                     'api.descrever_anexo(uuid, text)'::regprocedure, 'api.tirar_anexo_pedido(uuid)'::regprocedure, 'erp.pedido_sem_voto(uuid)'::regprocedure))
+                  and not has_function_privilege('anon', 'api.anexar_pedido(uuid, jsonb)', 'EXECUTE')
+                  and not has_function_privilege('anon', 'api.tirar_anexo_pedido(uuid)', 'EXECUTE')
+                  and has_function_privilege('authenticated', 'api.descrever_anexo(uuid, text)', 'EXECUTE'),
+  'anexo do pedido: as funções rodam com o login de quem chama e não são do anon');
+rollback;
+
 \echo '# fim'
 do $$ begin raise notice 'TODOS OS TESTES PASSARAM'; end $$;
