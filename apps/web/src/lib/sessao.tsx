@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { Session } from '@supabase/supabase-js';
 import { useQuery } from '@tanstack/react-query';
 import { rpc, supabase } from './supabase';
+import { useAoVivo } from './aoVivo';
 import type { Eu } from './tipos';
 
 interface Ctx { sessao: Session | null; carregando: boolean; eu: Eu | null; euCarregando: boolean; euErro: unknown; sair: () => Promise<void> }
@@ -17,7 +18,12 @@ export function SessaoProvider({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
   const uid = sessao?.user.id;
-  const eu = useQuery({ queryKey: ['eu', uid], queryFn: () => rpc<Eu | null>('eu'), enabled: Boolean(uid) });
+  // Quem entrou antes de ser liberado (sem cadastro no ERP) é conferido de novo a cada 30 s: liberado, entra sozinho.
+  const eu = useQuery({
+    queryKey: ['eu', uid], queryFn: () => rpc<Eu | null>('eu'), enabled: Boolean(uid),
+    refetchInterval: (q) => (q.state.data === null ? 30_000 : false),
+  });
+  useAoVivo(uid);
   const sair = async () => { await supabase.auth.signOut(); };
   return (
     <SessaoCtx.Provider value={{ sessao, carregando, eu: eu.data ?? null, euCarregando: eu.isLoading, euErro: eu.error, sair }}>

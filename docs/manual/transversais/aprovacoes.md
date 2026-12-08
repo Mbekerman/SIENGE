@@ -196,6 +196,7 @@ Um gasto de marketing de R$ 300 mil, com as regras acima, passa pelo gestor de m
 - ✅ O mesmo mecanismo serve para **restringir quem vê**: "Gerais › Pessoal › Folha: só RH e diretoria"; "o sócio externo da SPE X só vê a SPE X".
 - ✅ A medição continua com a aprovação de **2 gestores**, que passa a ser feita no ERP BKM (processo atual da BKM, 6/nov/2026).
 - ✅ Alçadas de reclassificação: idade × valor × acumulado no mês, vale a mais alta (ver [Reclassificação](../financeiro/reclassificacao-e-fechamento.md)).
+- ✅ **As telas se atualizam sozinhas** (Moises, 8/dez/2026): quando entra ou sai algo do **Para aprovar** (lançamento novo, aprovação, recusa, revisão), a tela de quem está com ela aberta mostra a mudança em segundos, sem F5; o mesmo vale para as listas de títulos, previsões, contas e pedidos. Quando o acesso de alguém muda, a tela dessa pessoa se refaz sozinha, e quem entrou antes de ser liberado passa a ver o ERP em até 30 segundos, sem sair e entrar de novo. Se a atualização ao vivo falhar, o Para aprovar continua se relendo a cada minuto e toda tela se relê ao voltar para ela.
 - 🟡 A autorização de pagamento no Sienge continua como o último clique do financeiro, porque não tem API; a aprovação de verdade acontece no ERP BKM.
 
 ## Papéis previstos
