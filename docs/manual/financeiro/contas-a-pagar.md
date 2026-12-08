@@ -174,7 +174,7 @@ Teste de 8/nov/2026 (título 8422): o título criado pela API aceitou o PIX depo
 - o contador "Encerradas ou canceladas" passa a se chamar "Encerradas".
 
 O #90 também traz a navegação nova (Moises, 18/nov/2026):
-- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos e Previsões. ✅ Desde 2/dez/2026 (Moises), o módulo **Suprimentos** tem Compras › Pedidos de compra e Contratos › Contas recorrentes; os endereços das páginas não mudaram (PR #164, juntado em 2/dez/2026). O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
+- **Menu em três níveis.** O menu lateral mostra os módulos: Início, Financeiro, Cadastros, Relatórios e Admin. Parar o mouse sobre um módulo abre uma gaveta com os submódulos; parar sobre um submódulo abre outra gaveta com as páginas. Em Financeiro › Contas a pagar, as páginas são Visão geral, Títulos e Previsões. ✅ Desde 2/dez/2026 (Moises), o módulo **Suprimentos** tem Compras › Pedidos de compra e Contratos › Contas recorrentes; os endereços das páginas não mudaram (PR #164, juntado em 2/dez/2026). ✅ Desde 8/dez/2026 (Moises), o **Para aprovar** não fica mais no menu: virou a [caixa de aprovações no perfil](../transversais/aprovacoes.md), com o número vermelho na foto (PR #168). O que ainda não existe aparece apagado, com "Em breve". No alto da página ficam a trilha ("Financeiro › Contas a pagar") e as abas.
 - **Visão geral de Contas a pagar**, a página que abre primeiro. No topo ficam quatro números:
   - quanto há a pagar nos próximos 7 dias;
   - quanto venceu sem pagamento;
@@ -207,13 +207,15 @@ As imagens abaixo são as do PR #85 e serão trocadas quando o #90 for juntado.
 > ✅ Telas aprovadas pelo Moises em 15/nov/2026 (protótipo, versão 35), ainda sem código. As imagens são de versões um pouco anteriores.
 
 - **Novo pedido:** tem o campo **divisão**. Ele é obrigatório quando o centro de custo tem divisões. O pedido pode ser **rateado** entre centros: cada centro aprova a sua parte, com a alçada dele, e o título só segue quando todos aprovarem. O pedido também pode **abater um adiantamento** em aberto. Se o adiantamento é de outra divisão do mesmo centro, o abatimento pede o gestor do centro ou AF, AO ou AD. Se é de outro centro, pede AF, AO ou AD.
-- **Para aprovar:** a ficha do pedido mostra um quadro por alçada, com cada vaga e quem já aprovou. Quando a divisão "passa pelo centro", uma aprovação vale para os dois. Quando faltam aprovadores, aparece o aviso de que o pedido foi ao master, com o motivo.
+- **Para aprovar** (desde 8/dez/2026, a [caixa de aprovações no perfil](../transversais/aprovacoes.md)): a ficha do pedido mostra um quadro por alçada, com cada vaga e quem já aprovou. Quando a divisão "passa pelo centro", uma aprovação vale para os dois. Quando faltam aprovadores, aparece o aviso de que o pedido foi ao master, com o motivo.
 - **Adiantamentos (aba nova em Pedidos):** os adiantamentos em aberto e os abatimentos para aprovar, com núcleo, centro e divisão de cada um.
 - **No Sienge:** o centro aparece com a divisão (por exemplo, Marketing › Online).
 
 ![Início, Novo pedido com rateio e abatimento, Para aprovar com dois centros, pedido que foi ao master, Adiantamentos e No Sienge, no computador](../imagens/financeiro/piloto-marketing-desk.png)
 
 ![As mesmas telas no celular](../imagens/financeiro/piloto-marketing-cel.png)
+
+> ⚠️ A tabela abaixo descreve o protótipo de 8/nov. Desde 8/dez/2026, o "Para aprovar" é a [caixa de aprovações no perfil](../transversais/aprovacoes.md), e cada item abre a gaveta no próprio módulo, com Aprovar e Recusar.
 
 O menu tem cinco itens: **Início**, **Pedidos**, **Aprovar**, **Conferir** e **Admin**. No celular, eles ficam numa barra embaixo.
 
