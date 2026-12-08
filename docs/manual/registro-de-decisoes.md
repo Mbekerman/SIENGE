@@ -6,10 +6,14 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+<<<<<<< HEAD
 | 2/dez/2026 | Papéis do piloto do Marketing: uma pessoa lança; uma gestora no Marketing e no PDV - Custo fixo, outra no PDV - Construção e reforma; o diretor financeiro na AF e na AD e o master na AD; no ambiente de teste desde 8/dez | [Aprovações](transversais/aprovacoes.md#alçada-de-pagamento-do-piloto-marketing) |
 | 2/dez/2026 | Cadastro do PJ aberto a todos, com o selo Credor PJ, para lançar despesas que não são salário (reembolso aparece no centro de custo); a remuneração segue secreta na natureza do PJ; as naturezas de pessoal nem aparecem para fornecedor PJ. Substitui a regra de 19/nov (✅ PR #165) | [Aprovações](transversais/aprovacoes.md#pagamento-de-funcionários-pj) |
 | 2/dez/2026 | Menu: módulo novo **Suprimentos**, com Compras › Pedidos de compra e Contratos › Contas recorrentes; Financeiro › Contas a pagar fica com Visão geral, Títulos e Previsões; endereços iguais (✅ PR #164) | [Pedido de compra](suprimentos/pedido-de-compra.md#as-telas) |
 | 2/dez/2026 | Pedido de compra: a nota acha o pedido pelo número escrito nela (só aprovado, ativo e do mesmo fornecedor); sem número, os pedidos do fornecedor com saldo aparecem para escolher | [Pedido de compra](suprimentos/pedido-de-compra.md#a-nota-que-acha-o-pedido-sozinha) |
+=======
+| 8/dez/2026 | O gestor que lança dispensa a própria fase de aprovação, em qualquer centro; se a aprovação pede dois gestores juntos, a do outro continua; as outras fases continuam e quem lançou não aprova | [Aprovações](transversais/aprovacoes.md) |
+>>>>>>> origin/develop
 | 2/dez/2026 | Pedido de compra, título: puxa tudo do pedido e desconta do saldo; dispensado da aprovação só com mesmo fornecedor e rateio, saldo, nota anexada, forma aprovada e conferência do boleto/PIX limpa (PJ nunca); o recebimento é atestado por outra pessoa | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra, alçadas: regras por divisão (qualquer nível) e natureza, aprovadores pelo nome, marca de título dispensado por faixa, regra gravada no pedido, a mais exigente vence, janela de 30 dias por fornecedor contra o fracionamento | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra: o aprovado vira previsão no fluxo de caixa e PRV no Sienge; aumentar o valor, trocar o fornecedor ou o rateio volta à aprovação; diminuir ou mudar datas, não | [Pedido de compra](suprimentos/pedido-de-compra.md) |
