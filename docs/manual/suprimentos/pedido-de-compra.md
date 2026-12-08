@@ -130,8 +130,8 @@ O pedido em aprovação se aprova em **Suprimentos**, não no Financeiro (Moises
 ![Anexos do pedido](../imagens/suprimentos/pedido-anexos.png)
 
 - Arquivos aceitos: PDF, XML, JPEG e PNG, os mesmos do título. O anexo do pedido não é lido pela IA e não conta como o arquivo da nota: a nota do pedido continua precisando do próprio arquivo para ficar dispensada.
-- 🟡 Até o primeiro voto, quem lança no pedido muda a descrição e tira anexos. Depois do primeiro voto, o que entrou fica como está (é o que os aprovadores viram) (escolha da equipe).
-- 🟡 Anexo novo pode entrar a qualquer hora enquanto o pedido está ativo, por quem pode alterar o pedido, sem refazer a aprovação, porque não muda valor nem rateio (escolha da equipe).
+- ✅ Até o primeiro voto, quem lança no pedido muda a descrição e tira anexos. Depois do primeiro voto, o que entrou fica como está (é o que os aprovadores viram) (proposta da equipe, mantida pelo Moises em 8/dez/2026).
+- ✅ Anexo novo pode entrar a qualquer hora enquanto o pedido está ativo, por quem pode alterar o pedido, sem refazer a aprovação, porque não muda valor nem rateio (proposta da equipe, mantida pelo Moises em 8/dez/2026).
 - Vê o anexo quem vê o pedido. Anexo de pedido do PJ só o master e os designados veem.
 
 ## A nota que acha o pedido sozinha
