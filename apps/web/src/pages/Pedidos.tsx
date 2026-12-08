@@ -13,6 +13,7 @@ import { useSessao } from '../lib/sessao';
 import type { EstadoPedido, Pedido, PedidoDetalhe } from '../lib/tipos';
 import { pagDoBanco, pagaOutro, textoPag } from './ComoPaga';
 import { NovoPedido } from './NovoPedido';
+import { AnexosDoPedido } from './PedidoAnexos';
 import { ETAPA } from './Titulos';
 
 type F = 'aprovacao' | 'aprovado' | 'recusado' | 'fim';
@@ -90,7 +91,6 @@ export function Pedidos() {
 
 function GavetaPedido({ p, fechar, alterar, lancar }: { p: Pedido; fechar: () => void; alterar: () => void; lancar: () => void }) {
   const qc = useQueryClient();
-  const { eu } = useSessao();
   const dq = useQuery({ queryKey: ['pedido', p.id], queryFn: () => rpc<PedidoDetalhe | null>('pedido', { p_id: p.id }) });
   const d = dq.data;
   const [confirmar, setConfirmar] = useState(false);
@@ -109,9 +109,9 @@ function GavetaPedido({ p, fechar, alterar, lancar }: { p: Pedido; fechar: () =>
   </> : dc?.pe;
   return (
     <Gaveta titulo={p.fornecedor ?? p.descricao} sub={<Chip t={ESTADO[p.estado][0]} c={ESTADO[p.estado][1]} />} fechar={fechar} pe={pe}>
-      {ativo && (p.posso_alterar || (p.estado === 'aprovado' && eu?.escreve)) && !confirmar && (
+      {ativo && p.posso_alterar && !confirmar && (
         <div className="lt-lin" style={{ flexWrap: 'wrap' }}>
-          {p.estado === 'aprovado' && eu?.escreve && <button className="btn p sm" onClick={lancar}><Ic n="doc" s={18} />Lançar nota deste pedido</button>}
+          {p.estado === 'aprovado' && p.posso_alterar && <button className="btn p sm" onClick={lancar}><Ic n="doc" s={18} />Lançar nota deste pedido</button>}
           {p.posso_alterar && <button className="btn sm" onClick={alterar}><Ic n="edit" s={18} />Alterar</button>}
           {p.posso_alterar && <button className="btn t sm" onClick={() => setConfirmar(true)}>{p.lancado > 0 ? 'Encerrar' : 'Cancelar pedido'}</button>}
         </div>
@@ -146,6 +146,7 @@ function GavetaPedido({ p, fechar, alterar, lancar }: { p: Pedido; fechar: () =>
         <Secao t="Onde entra">
           {d.rateio.map((r, n) => <Li key={n} a={r.area ?? 'Sem centro'} c={r.natureza_nome} b={`${Number(r.percentual).toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%`} />)}
         </Secao>
+        <AnexosDoPedido pedido={p.id} anexos={d.anexos ?? []} mexer={Boolean(d.posso_tirar_anexo)} acrescentar={d.posso_alterar} />
         {d.alcadas.length > 0 && (
           <Secao t={p.estado === 'aprovado' ? 'Quem aprovou' : 'Quem aprova'}>
             {d.alcadas.map((a, n) => (

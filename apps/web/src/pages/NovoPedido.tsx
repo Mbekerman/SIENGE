@@ -11,6 +11,7 @@ import { mensagemErro, rpc } from '../lib/supabase';
 import type { FornecedorBusca, OpcoesLancamento, PedidoDetalhe } from '../lib/tipos';
 import { BuscaFornecedor, Campo, LinhaRateio, divisoesDe, juntar, novaLinha, type Linha } from './Lancar';
 import { ComoPaga, faltaNoPag, pagDoBanco, pagParaBanco, type Pag } from './ComoPaga';
+import { anexosParaBanco, NovosAnexos, subindo, type NovoAnexo } from './PedidoAnexos';
 
 interface Item { k: number; descricao: string; unidade: string; qtd: string; preco: string }
 interface Parc { k: number; data: string; valor: string }
@@ -45,6 +46,8 @@ export function NovoPedido({ id, fechar, salvo }: { id?: string; fechar: () => v
   const [pag, setPag] = useState<Pag | null>(null);
   const [mexeuPag, setMexeuPag] = useState(false);
   const [tentou, setTentou] = useState(false);
+  const [anexos, setAnexos] = useState<NovoAnexo[]>([]);
+  const [gravado, setGravado] = useState<string | null>(null);
 
   const c = pq.data;
   useEffect(() => {
@@ -94,23 +97,33 @@ export function NovoPedido({ id, fechar, salvo }: { id?: string; fechar: () => v
       rateio: linhas.map(l => ({ nucleo: l.nucleo, centro: l.centro, divisao: l.divisao || null, natureza: l.natureza, percentual: Number(l.pct.replace(',', '.')) })),
       ...(mexeuPag || !id ? { pagamento: pagParaBanco(pag) } : {}),
     } }),
-    onSuccess: novo => {
+    onSuccess: novo => { setGravado(novo); ligar.mutate(novo); },
+  });
+  // os anexos se ligam depois do pedido gravado; se falharem, o pedido já ficou: o botão tenta só os anexos de novo
+  const ligar = useMutation({
+    mutationFn: async (novo: string) => {
+      const xs = anexosParaBanco(anexos);
+      if (xs.length) await rpc('anexar_pedido', { p_pedido: novo, p_anexos: xs });
+      return novo;
+    },
+    onSettled: (_r, _e, novo) => {
       for (const k of ['pedidos', 'aprovacoes', 'previsoes']) qc.invalidateQueries({ queryKey: [k] });
       qc.invalidateQueries({ queryKey: ['pedido', novo] });
-      salvo(novo);
     },
+    onSuccess: novo => salvo(novo),
   });
-  const salvar = () => { setTentou(true); if (!falta.length) enviar.mutate(); };
+  const salvar = () => { if (gravado) { ligar.mutate(gravado); return; } setTentou(true); if (!falta.length && !subindo(anexos)) enviar.mutate(); };
   const err = (x: boolean) => (tentou && x ? 'err' : '');
 
   return (
     <Popup titulo={id ? `Alterar pedido ${c?.numero ?? ''}` : 'Novo pedido de compra'} fechar={fechar} pe={<>
-      {enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
+      {ligar.error ? <span className="lt-erro"><Ic n="warn" s={18} />O pedido foi gravado, mas os anexos não entraram: {mensagemErro(ligar.error)}</span>
+        : enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
         : tentou && falta.length ? <span className="lt-erro"><Ic n="warn" s={18} />Falta {juntar(falta)}.</span>
         : <span className="sec peq esp">Aprovam as alçadas do pedido de cada divisão.</span>}
       <button className="btn t" onClick={fechar}>Cancelar</button>
-      <button className="btn p" onClick={salvar} disabled={enviar.isPending || !o || (Boolean(id) && !c)}>
-        {enviar.isPending ? 'Enviando…' : id ? 'Salvar' : 'Enviar para aprovação'}</button>
+      <button className="btn p" onClick={salvar} disabled={enviar.isPending || ligar.isPending || subindo(anexos) || !o || (Boolean(id) && !c)}>
+        {enviar.isPending || ligar.isPending ? 'Enviando…' : gravado ? 'Anexar de novo' : subindo(anexos) ? 'Enviando arquivos…' : id ? 'Salvar' : 'Enviar para aprovação'}</button>
     </>}>
       {op.isLoading || pq.isLoading ? <Carregando /> : op.error ? <Alerta c="cr" t={mensagemErro(op.error)} />
         : pq.error ? <Alerta c="cr" t={mensagemErro(pq.error)} />
@@ -179,6 +192,11 @@ export function NovoPedido({ id, fechar, salvo }: { id?: string; fechar: () => v
               {linhas.length > 1 && <span className={`peq ${Math.abs(somaPct - 100) > 0.00005 ? 'lt-erro' : 'sec'}`}>Soma {somaPct.toLocaleString('pt-BR', { maximumFractionDigits: 4 })}%</span>}
             </div>
           </>}
+        </section>
+
+        <section className="lt-sec"><h3>{id ? 'Novos anexos' : 'Anexos'}</h3>
+          {id && <span className="sec peq">Os anexos que o pedido já tem ficam na gaveta do pedido.</span>}
+          <NovosAnexos xs={anexos} set={setAnexos} />
         </section>
 
         <ComoPaga p={pag} mudar={x => { setPag(x); setMexeuPag(true); }} doc={forn?.documento} tentou={tentou} />

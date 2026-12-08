@@ -211,4 +211,6 @@ export interface PedidoDetalhe {
              vagas: { vaga: string; voto: { aprovado: boolean; em: string; justificativa: string | null; por: string | null } | null }[] }[];
   titulos: { id: string; valor: number; emissao: string; etapa: EtapaTitulo; situacao: string; documento: string | null }[];
   previsoes_abertas: number; lancado_por: string | null; criado_em: string; alterado_por: string | null; meu: boolean; posso_alterar: boolean;
+  anexos: AnexoPedido[]; posso_tirar_anexo: boolean;
 }
+export interface AnexoPedido { id: string; nome: string; tipo_mime: string; tamanho: number; descricao: string | null; enviado_por: string | null; enviado_em: string }

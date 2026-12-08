@@ -40,6 +40,19 @@ export async function subirArquivo(f: File, aoPrevia?: (r: ResultadoLeitor) => v
   return lerEtapas(r.body, aoPrevia);
 }
 
+/** Só guarda o arquivo, sem ler (anexo do pedido de compra: orçamento, proposta). Volta o id do anexo, ainda solto:
+ *  ele se liga ao pedido por api.anexar_pedido. */
+export async function guardarArquivo(f: File): Promise<{ id: string; nome: string; tipo_mime: string; tamanho: number }> {
+  if (!LEITOR_URL) throw new Error('O envio de arquivos não está ligado neste ambiente');
+  if (f.size > LIMITE) throw new Error('O arquivo passa de 20 MB');
+  const r = await fetch(`${LEITOR_URL}/anexos?ler=0`, {
+    method: 'POST', body: f,
+    headers: { authorization: `Bearer ${await token()}`, 'content-type': 'application/octet-stream', 'x-nome-arquivo': encodeURIComponent(f.name) },
+  }).catch(() => { throw new Error('Sem conexão com o servidor de arquivos. Verifique a internet e tente de novo.'); });
+  if (!r.ok) throw await erro(r);
+  return (await r.json() as ResultadoLeitor).anexo;
+}
+
 /** Abre o PDF guardado com a senha que a pessoa digitou (quando os CNPJs das empresas não abriram) e lê. A senha não
  *  fica guardada em lugar nenhum. */
 export async function abrirComSenha(id: string, senha: string): Promise<ResultadoLeitor> {

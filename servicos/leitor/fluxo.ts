@@ -71,6 +71,20 @@ export async function subir(d: Deps, jwt: string, nomeOriginal: string, dados: B
   return concluir(d, jwt, envio, () => ler(d, jwt, envio, mime, dados));
 }
 
+// Só guarda, sem ler (o anexo do pedido de compra: orçamento, proposta; Moises, 8/12/2026). Mesmas travas de tipo e
+// tamanho; o banco registra com o login da pessoa (recusa quem não lança) e o arquivo vai ao bucket com o id.
+export async function guardar(d: Deps, jwt: string, nomeOriginal: string, dados: Buffer): Promise<Resultado> {
+  if (!dados.length) throw new Recusa(400, 'Arquivo vazio');
+  if (dados.length > LIMITE) throw new Recusa(413, 'O arquivo passa de 20 MB');
+  const mime = tipoPelosBytes(dados);
+  if (!mime) throw new Recusa(415, 'Só PDF, XML, JPEG ou PNG');
+  const nome = nomeLimpo(nomeOriginal, mime);
+  const reg = await d.banco.rpc<{ id: string; repetido_em: unknown[] }>(jwt, 'registrar_anexo',
+    { p_nome: nome, p_tipo_mime: mime, p_tamanho: dados.length, p_sha256: sha256(dados) });
+  await d.bucket.gravar(reg.id, mime, dados);
+  return { anexo: { id: reg.id, nome, tipo_mime: mime, tamanho: dados.length }, repetido_em: [], leitura: null, identificacao: null };
+}
+
 const novoEnvio = (anexo: Resultado['anexo'], repetido: unknown[], previa?: (r: Resultado) => void): Envio =>
   ({ anexo, repetido, previa, asaas: new Map(), fim: false, inicio: Date.now() });
 

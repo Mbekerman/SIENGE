@@ -3,7 +3,7 @@
 // pessoa usa o id que o Supabase devolveu, não o que o JWT diz.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { LIMITE } from './arquivo.ts';
-import { type Deps, Recusa, abrirComSenha, baixar, subir } from './fluxo.ts';
+import { type Deps, Recusa, abrirComSenha, baixar, guardar, subir } from './fluxo.ts';
 import type { Limite } from './limite.ts';
 
 export interface Pessoa { id: string; limite?: number }
@@ -63,6 +63,8 @@ export function tratador(o: Opcoes) {
         const dados = await lerCorpo(req);
         let nome = 'arquivo';
         try { nome = decodeURIComponent(String(req.headers['x-nome-arquivo'] ?? 'arquivo')); } catch { /* fica arquivo */ }
+        // ?ler=0: só guarda, sem ler (anexo do pedido de compra)
+        if (url.searchParams.get('ler') === '0') return json(res, 200, await guardar(o.deps, jwt, nome, dados));
         if (url.searchParams.get('etapas') !== '1') return json(res, 200, await subir(o.deps, jwt, nome, dados));
         // Em duas etapas (?etapas=1): uma linha JSON com a prévia do boleto, quando há, e outra com o resultado. Recusa
         // antes da primeira linha sai como sempre (status e { erro }); depois dela, como a linha { erro }.

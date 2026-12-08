@@ -106,6 +106,7 @@ Enquanto a versão nova espera aprovação, as previsões da versão aprovada co
 Clicar no pedido abre a ficha: valor, lançado em notas, saldo, como paga, itens, parcelas, onde entra, quem aprova (com o voto de cada vaga e se a alçada dispensa as notas) e as notas já lançadas. Os botões:
 
 - **Lançar nota deste pedido** abre o Lançar título já com a empresa, o fornecedor, o rateio, a forma de pagamento do pedido e as previsões dele marcadas. No alto, a faixa diz o número, o saldo e se a nota fica dispensada.
+  - ✅ **Quem recebe a nota** fica preso à empresa do pedido e não se troca (Moises, 8/dez/2026): a nota de um pedido é sempre da empresa dele, e o banco já recusava outra. Quem não lança na empresa ou nas áreas do pedido vê o aviso de que não lança a nota dele, e só aparece o botão para quem pode alterar o pedido.
 - **Alterar** reabre a janela. 🟡 Altera o master ou quem lança em todas as linhas do rateio do pedido, a mesma regra das contas recorrentes (escolha da equipe). Ver "O que muda depois de aprovado".
 - **Encerrar** (com nota lançada) ou **Cancelar pedido** (sem nota): pede confirmação, tira as previsões em aberto do fluxo de caixa e não se desfaz.
 
@@ -116,6 +117,20 @@ O pedido em aprovação se aprova em **Suprimentos**, não no Financeiro (Moises
 ![Ateste do recebimento](../imagens/suprimentos/ateste.png)
 
 🟡 A tela das **alçadas do pedido** (as regras por divisão e natureza, com as faixas e a dispensa) ainda não existe, como a das alçadas do título. Até lá, a regra é gravada no banco a pedido da AF ou da AD, com o ok do master.
+
+### Anexos do pedido
+
+✅ O pedido aceita vários anexos (orçamento, proposta, contrato, foto), cada um com uma descrição (Moises, 8/dez/2026).
+
+- No **Novo pedido**, a seção Anexos tem "Adicionar anexo": cada arquivo entra com um campo de descrição, que é opcional (até 500 caracteres). Os anexos sobem antes e se ligam ao pedido quando ele é gravado. Se a gravação do pedido passa e a dos anexos falha, a tela avisa e o botão vira "Anexar de novo", sem gravar o pedido duas vezes.
+- Na ficha do pedido, a seção **Anexos** lista os arquivos com a descrição; clicar baixa.
+
+![Anexos do pedido](../imagens/suprimentos/pedido-anexos.png)
+
+- Arquivos aceitos: PDF, XML, JPEG e PNG, os mesmos do título. O anexo do pedido não é lido pela IA e não conta como o arquivo da nota: a nota do pedido continua precisando do próprio arquivo para ficar dispensada.
+- 🟡 Até o primeiro voto, quem lança no pedido muda a descrição e tira anexos. Depois do primeiro voto, o que entrou fica como está (é o que os aprovadores viram) (escolha da equipe).
+- 🟡 Anexo novo pode entrar a qualquer hora enquanto o pedido está ativo, por quem pode alterar o pedido, sem refazer a aprovação, porque não muda valor nem rateio (escolha da equipe).
+- Vê o anexo quem vê o pedido. Anexo de pedido do PJ só o master e os designados veem.
 
 ## A nota que acha o pedido sozinha
 
