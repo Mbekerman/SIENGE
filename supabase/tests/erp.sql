@@ -6890,6 +6890,19 @@ select pg_temp.ok(erp._gestor_dispensado('{AREA,AF}', :'cc_mkt', :'gestor')
                   and not erp._gestor_dispensado('{AF,AD}', :'cc_mkt', :'gestor')
                   and not erp._gestor_dispensado('{AREA,AF}', null, :'gestor'),
   'gestor que lança: a vaga do gestor sai só quando quem lançou é gestor do centro e sobra outra fase');
+-- S-158: com duas vagas de gestor, só a do autor sai; a segunda continua (aqui sem outro gestor: vai ao master)
+select pg_temp.ok(erp._sem_uma_area('{AREA,AREA,AF}') = '{AREA,AF}' and erp._sem_uma_area('{AF,AREA}') = '{AF}'
+                  and erp._sem_uma_area('{AF}') = '{AF}'
+                  and erp._vagas_sem_gente('{AREA,AREA,AF}', :'cc_mkt', :'gestor') = '{AREA}',
+  'gestor que lança: numa faixa com duas vagas de gestor, só a dele sai (S-158)');
+-- S-159: gestor que é AD com a marca de aprovar o próprio não fica sozinho numa faixa {AREA, AD}
+savepoint s159;
+insert into erp.listas_financeiro (lista, user_id, aprova_proprio) values ('AD', :'gestor', true);
+select pg_temp.ok(not erp._gestor_dispensado('{AREA,AD}', :'cc_mkt', :'gestor')
+                  and erp._gestor_dispensado('{AREA,AF}', :'cc_mkt', :'gestor')
+                  and 'AREA' = any (erp._vagas_sem_gente('{AREA,AD}', :'cc_mkt', :'gestor')),
+  'gestor que lança: sendo AD com aprova_proprio, a vaga do gestor não sai se só sobraria a AD dele (S-159)');
+rollback to savepoint s159;
 select pg_temp.ok((select 'AREA' = any (fases) and gestor_lancou is null from erp.previsao_alcadas
                     where previsao_id = '68000000-0000-0000-0000-0000000000a1' and divisao_id is null),
   'gestor que lança: lançada pelo analista, a previsão continua com a vaga do gestor');
