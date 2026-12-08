@@ -85,7 +85,7 @@ export interface Rastro {
   alteracoes: { rodada: number; area: string | null; motivo: string; pedida_por: string | null; pedida_em: string; resposta: string | null;
                 reenviada_por: string | null; reenviada_em: string | null; ajustes: { campo: string; antes: string | null; depois: string | null }[] }[];
   historico: { em: string; por: string | null; texto: string }[];
-  anexos: { id: string; nome: string; tipo_mime: string; tamanho: number; enviado_por: string | null; enviado_em: string }[];
+  anexos: { id: string; nome: string; tipo_mime: string; tamanho: number; descricao?: string | null; lido?: boolean; enviado_por: string | null; enviado_em: string }[];
   contrato: { tipo: string; numero: string | null; descricao: string; valor_total: number | null; valor_periodo: number | null; periodicidade: string | null;
               lancado: number; pago: number; saldo: number | null;
               titulos: { id: string; documento: string | null; competencia: string; valor: number; etapa: EtapaTitulo; pago_em: string | null; este: boolean }[] } | null;

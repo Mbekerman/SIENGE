@@ -205,13 +205,14 @@ function Anexos({ r }: { r: R }) {
               <span className="rs-ext">{a.nome.includes('.') ? a.nome.split('.').pop()?.toUpperCase() : ''}</span>
             </span>
             <b title={a.nome}>{a.nome}</b>
-            <span className="sec peq">{baixando === a.id ? 'Baixando…' : `Nota · ${tam(a.tamanho)}`}</span>
+            {a.descricao && <span className="rs-axd">{a.descricao}</span>}
+            <span className="sec peq">{baixando === a.id ? 'Baixando…' : `${a.lido ? 'Lido · ' : ''}${tam(a.tamanho)}`}</span>
             <span className="sec peq">{a.enviado_por ?? ''} · {data(a.enviado_em)}</span>
           </button>
         ))}
       </div>
       {erro && <span className="lt-erro"><Ic n="warn" s={18} />{erro}</span>}
-      {!r.anexos.length && <Nada t="Nenhum arquivo neste título. O arquivo entra ao lançar a nota pelo arquivo." />}
+      {!r.anexos.length && <Nada t="Nenhum arquivo neste título. Os arquivos entram ao lançar a nota." />}
     </>
   );
 }
