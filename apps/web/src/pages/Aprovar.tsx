@@ -33,7 +33,8 @@ const soma = (l: Aprovacao[]) => l.reduce((s, a) => s + valorVez(a), 0);
 
 export function Aprovar() {
   const pg = usePagina<F>('/aprovar');
-  const q = useQuery({ queryKey: ['aprovacoes'], queryFn: () => rpc<Aprovacao[]>('aprovacoes') });
+  // reserva do tempo real (lib/aoVivo.ts): sem o Realtime, relê a cada 60 s
+  const q = useQuery({ queryKey: ['aprovacoes'], queryFn: () => rpc<Aprovacao[]>('aprovacoes'), refetchInterval: 60_000 });
   const div = useDivergentes();
   const novos = useCredoresNovos();
   const [aviso, setAviso] = useState<string | null>(null);
