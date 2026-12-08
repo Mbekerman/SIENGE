@@ -501,3 +501,20 @@ input.pc-data{max-width:170px}
   .pc-parc>.pc-data{flex:1 1 140px;max-width:none}
   .pc-parc>.pc-pv{flex:1 1 130px}
 }
+/* Anexos do pedido de compra (8/12/2026) */
+.pa-lista{display:flex;flex-direction:column;gap:8px}
+.pa-li{display:flex;align-items:flex-start;gap:12px;padding:10px 12px;border:1px solid #e3e7ec;border-radius:12px;background:#fff}
+.pa-th{width:40px;height:48px;flex:none;border-radius:8px;background:#eef1f5;color:#5f6368;display:grid;place-items:center;position:relative}
+.pa-th.pdf{background:#fde8e6;color:#b3261e}
+.pa-th.img{background:linear-gradient(135deg,#c2e7ff,#e6f4ea);color:#0b57d0}
+.pa-ext{position:absolute;left:50%;bottom:3px;transform:translateX(-50%);font-size:9px;font-weight:600;background:rgba(255,255,255,.85);border-radius:4px;padding:0 3px}
+.pa-bx{border:0;padding:0;background:none;cursor:pointer}
+.pa-cp{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.pa-nome{display:flex;align-items:baseline;gap:8px;min-width:0}
+.pa-nome b,.pa-lk{font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.pa-lk{border:0;background:none;padding:0;color:#0b57d0;cursor:pointer;font-family:inherit;text-align:left}
+.pa-lk:hover{text-decoration:underline}
+.pa-desc{font-size:14px;color:#1f1f1f;overflow-wrap:anywhere}
+.pa-add{align-self:flex-start}
+.pa-novos{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.pc-emp{display:flex;flex-direction:column;gap:4px;min-width:0}
