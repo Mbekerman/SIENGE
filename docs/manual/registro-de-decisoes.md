@@ -6,6 +6,7 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 8/dez/2026 | O gestor que lança dispensa a própria fase de aprovação, em qualquer centro; as outras fases continuam e quem lançou não aprova | [Aprovações](transversais/aprovacoes.md) |
 | 2/dez/2026 | Pedido de compra, título: puxa tudo do pedido e desconta do saldo; dispensado da aprovação só com mesmo fornecedor e rateio, saldo, nota anexada, forma aprovada e conferência do boleto/PIX limpa (PJ nunca); o recebimento é atestado por outra pessoa | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra, alçadas: regras por divisão (qualquer nível) e natureza, aprovadores pelo nome, marca de título dispensado por faixa, regra gravada no pedido, a mais exigente vence, janela de 30 dias por fornecedor contra o fracionamento | [Pedido de compra](suprimentos/pedido-de-compra.md) |
 | 2/dez/2026 | Pedido de compra: o aprovado vira previsão no fluxo de caixa e PRV no Sienge; aumentar o valor, trocar o fornecedor ou o rateio volta à aprovação; diminuir ou mudar datas, não | [Pedido de compra](suprimentos/pedido-de-compra.md) |
