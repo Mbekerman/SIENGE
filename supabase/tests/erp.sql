@@ -8297,6 +8297,29 @@ select pg_temp.falha(format($$update erp.anexos set documento_id = (select docum
 select api.lancar_titulo((select j || jsonb_build_object('anexos', jsonb_build_array(:'anx2')) from nota_a2_anx)) as tan2 \gset
 select pg_temp.ok((select a.documento_id = t.documento_id from erp.anexos a, erp.titulos t where a.id = :'anx2' and t.id = :'tan2'),
   'anexo: o próprio anexo solto entra no lançamento');
+-- descrição e anexo adicional no título (Moises, 8/12/2026): o adicional é guardado sem leitura; a descrição é opcional,
+-- se põe antes de lançar e depois não muda
+select (api.registrar_anexo('nota 897.pdf', 'application/pdf', 10, repeat('7a', 32))->>'id') as anx_d1 \gset
+select (api.registrar_anexo('foto da entrega.jpg', 'image/jpeg', 10, repeat('6b', 32))->>'id') as anx_d2 \gset
+select api.gravar_leitura(:'anx_d1', '{"tipo": "nfse"}');
+select api.descrever_anexo(:'anx_d1', 'Nota de serviço');
+select api.descrever_anexo(:'anx_d2', 'Foto da placa instalada');
+select pg_temp.como(:'diretor');
+select pg_temp.erro_igual(format($$select api.descrever_anexo(%L, 'troca')$$, :'anx_d2'),
+  'Anexo não encontrado, ou o pedido já tem voto: a descrição não muda mais', 'anexo do título: outra pessoa não descreve o anexo solto');
+select pg_temp.como(:'analista2');
+select api.lancar_titulo((select j || jsonb_build_object('numero', 'T-897', 'anexos', jsonb_build_array(:'anx_d1', :'anx_d2')) from nota_a2_anx)) as tan_d \gset
+select pg_temp.ok((select count(*) = 2 and bool_and(a->>'descricao' is not null)
+                          and bool_or(a->>'id' = :'anx_d1' and (a->>'lido')::boolean and a->>'descricao' = 'Nota de serviço')
+                          and bool_or(a->>'id' = :'anx_d2' and not (a->>'lido')::boolean and a->>'descricao' = 'Foto da placa instalada')
+                     from api.titulo_rastro(:'tan_d') r, jsonb_array_elements(r->'anexos') a),
+  'anexo do título: o rastro mostra a descrição de cada anexo e qual não foi lido (o adicional)');
+select pg_temp.erro_igual(format($$select api.descrever_anexo(%L, 'troca')$$, :'anx_d2'),
+  'Anexo não encontrado, ou o pedido já tem voto: a descrição não muda mais', 'anexo do título: ligado à nota, a descrição não muda mais');
+select pg_temp.ok((select descricao = 'Foto da placa instalada' from erp.anexos where id = :'anx_d2'),
+  'anexo do título: a descrição ficou como estava');
+select pg_temp.ok((select r->'anexos'->0 ? 'descricao' from api.titulo_rastro(:'tan2') r),
+  'anexo do título: anexo sem descrição volta com a descrição vazia');
 -- tomador lido no anexo que não é a empresa do título: só lança com justificativa, que fica para quem aprova (26/11/2026)
 select (api.registrar_anexo('tom1.pdf', 'application/pdf', 10, repeat('1', 64))->>'id') as anx_t1 \gset
 select api.gravar_leitura(:'anx_t1', '{"origem": "ia", "tomador": {"documento": "11.444.777/0001-61"}}');

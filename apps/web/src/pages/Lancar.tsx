@@ -13,6 +13,7 @@ import { casarBoletos, conferirValores, juntarLeituras } from '../lib/conjunto';
 import { pagDoBanco, textoPag } from './ComoPaga';
 import { Escolha } from '../components/Escolha';
 import { SeloCredorPj } from '../lib/recebedor';
+import { anexosParaBanco, NovosAnexos, subindo as anexosSubindo, type NovoAnexo } from './PedidoAnexos';
 import type { ContaCadastro, Contrato, FornecedorBusca, Identificacao, Leitura, NaturezaLancavel, OpcoesLancamento, PedidoDetalhe, PrevisaoParaNota, ResultadoLeitor } from '../lib/tipos';
 
 type Forma = 'pix' | 'boleto' | 'ted' | 'cadastro';
@@ -81,6 +82,9 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
   // os arquivos do título (nota, boleto, anexos): lidos um a um e juntos numa leitura só (lib/conjunto.ts)
   const [arquivos, setArquivos] = useState<ResultadoLeitor[]>([]);
   const arq = useMemo(() => juntarLeituras(arquivos), [arquivos]);
+  // a descrição de cada arquivo (opcional) e os anexos adicionais, guardados sem leitura (Moises, 8/12/2026)
+  const [descArq, setDescArq] = useState<Record<string, string>>({});
+  const [extras, setExtras] = useState<NovoAnexo[]>([]);
   const [cand, setCand] = useState<string | null>(null);
   const [semRet, setSemRet] = useState(false);
   const [tomExc, setTomExc] = useState('');
@@ -271,8 +275,12 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
   if (parcelas.some(p => (p.forma === 'pix' ? !p.pix_chave.trim() : p.forma === 'boleto' ? !p.boleto.replace(/\D/g, '') : p.forma === 'ted' ? faltaTed(p.ted, forn?.documento) : !cadastroUsavel)))
     falta.push('a forma de pagamento de cada parcela');
 
+  const descricoes = [...arquivos.map(a => ({ id: a.anexo.id, descricao: (descArq[a.anexo.id] ?? '').trim() || null })), ...anexosParaBanco(extras)];
   const enviar = useMutation({
-    mutationFn: () => rpc<string>('lancar_titulo', { p: {
+    mutationFn: async () => {
+    // a descrição vai antes do lançamento, enquanto o anexo ainda é solto (depois de ligado à nota, não muda mais)
+    for (const d of descricoes) if (d.descricao) await rpc('descrever_anexo', { p_id: d.id, p_descricao: d.descricao });
+    return rpc<string>('lancar_titulo', { p: {
       empresa, fornecedor: forn!.id, tipo, numero: numero.trim(), serie: serie.trim(), emissao, competencia: `${comp}-01`, valor,
       compromisso: pedido ?? contrato,
       rateio: linhas.map(l => ({ nucleo: l.nucleo, centro: l.centro, divisao: l.divisao || null, natureza: l.natureza, percentual: Number(l.pct.replace(',', '.')) })),
@@ -283,20 +291,22 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
         : p.forma === 'pix'
         ? { vencimento: p.vencimento, ...(comValor ? { valor: lerReais(p.valor) } : {}), forma: 'pix', pix_tipo: p.pix_tipo, pix_chave: chave(p.pix_tipo, p.pix_chave), pix_excecao: p.excecao.trim() || null, pix_copia_cola: p.pix_cc.trim() || null, pix_copia_cola_excecao: (p.pix_cc.trim() && p.cc_exc.trim()) || null }
         : { vencimento: p.vencimento, ...(comValor ? { valor: lerReais(p.valor) } : {}), forma: 'boleto', boleto_linha: p.boleto.replace(/\D/g, ''), boleto_excecao: p.bol_exc.trim() || null, pix_copia_cola: p.pix_cc.trim() || null, pix_copia_cola_excecao: (p.pix_cc.trim() && p.cc_exc.trim()) || null }),
-      previsoes: prevs, etiquetas: etq, anexos: arquivos.map(a => a.anexo.id),
+      previsoes: prevs, etiquetas: etq, anexos: descricoes.map(d => d.id),
       tomador_excecao: tomFora.length ? tomExc.trim() : null,
-    } }),
+    } });
+    },
     onSuccess: id => { qc.invalidateQueries({ queryKey: ['titulos'] }); qc.invalidateQueries({ queryKey: ['previsoes'] }); lancado(id); },
   });
 
-  const lancar = () => { setTentou(true); if (!falta.length) enviar.mutate(); };
+  const extrasSubindo = anexosSubindo(extras);
+  const lancar = () => { setTentou(true); if (!falta.length && !extrasSubindo) enviar.mutate(); };
 
   return (
     <Popup titulo="Lançar título" fechar={fechar} pe={<>
       {enviar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(enviar.error)}</span>
         : tentou && falta.length ? <span className="lt-erro"><Ic n="warn" s={18} />Falta {juntar(falta)}.</span> : <span className="esp" />}
       <button className="btn t" onClick={fechar}>Cancelar</button>
-      <button className="btn p" onClick={lancar} disabled={enviar.isPending || semJustTom} title={semJustTom ? 'Escreva a justificativa do tomador (pelo menos 12 caracteres)' : undefined}>{enviar.isPending ? 'Lançando…' : 'Lançar'}</button>
+      <button className="btn p" onClick={lancar} disabled={enviar.isPending || semJustTom || extrasSubindo} title={semJustTom ? 'Escreva a justificativa do tomador (pelo menos 12 caracteres)' : extrasSubindo ? 'Esperando os anexos subirem' : undefined}>{enviar.isPending ? 'Lançando…' : 'Lançar'}</button>
     </>}>
       {op.isLoading ? <Carregando /> : op.error ? <Alerta c="cr" t={mensagemErro(op.error)} /> : !o ? <Alerta c="at" t="Seu papel só permite consulta: você não lança títulos." /> : <>
         <p className="sec lt-intro">A nota vira um título que vai para a aprovação. Aprovado, ele segue sozinho para o Sienge com a forma de pagamento de cada parcela.</p>
@@ -306,7 +316,14 @@ export function LancarTitulo({ fechar, lancado, pedido: pedidoFixo }: { fechar: 
           escolher={fs => { senha.reset(); subir.mutate(fs); }} valor={valor} cand={cand} usar={usarCandidato}
           abrir={(id, x) => senha.mutate({ id, s: x })} abrindo={senha.isPending} erroSenha={senha.error ? mensagemErro(senha.error) : null}
           sugeridas={sugeridas} mascara={mascaraTom} usarEmpresa={id => { setEmpresa(id); setLinhas([novaLinha()]); }}
-          sienge={sienge?.doc === docEmit ? sienge.estado : null} />}
+          sienge={sienge?.doc === docEmit ? sienge.estado : null}
+          desc={descArq} descrever={(id, t) => setDescArq(d => ({ ...d, [id]: t }))} />}
+        {leitorLigado && (
+          <section className="lt-sec"><h3>Anexos adicionais</h3>
+            <span className="sec peq">Outros arquivos do título, que não são lidos: contrato, foto da entrega, comprovante. Todos opcionais.</span>
+            <NovosAnexos xs={extras} set={setExtras} dica="Descrição (ex.: foto da entrega, contrato assinado)" />
+          </section>
+        )}
         {tomFora.length > 0 && (
           <div className="lt-sec lt-exc">
             <span className="nt cr"><b>O tomador da nota ({tomFora.map(documento).join(', ')}) {emp ? `não é a empresa do título (${emp.nome})` : 'não é nenhuma empresa em que você lança'}.</b> Só lança com a justificativa, que todos os aprovadores veem até o pagamento.</span>
@@ -648,13 +665,14 @@ function avisosLidos(r: ResultadoLeitor, valor: number | null, sienge: BuscaSien
   return out;
 }
 
-function ArquivoNota({ r, arquivos, tirar, subindo, erro, escolher, valor, cand, usar, abrir, abrindo, erroSenha, sugeridas, mascara, usarEmpresa, sienge }: {
+function ArquivoNota({ r, arquivos, tirar, subindo, erro, escolher, valor, cand, usar, abrir, abrindo, erroSenha, sugeridas, mascara, usarEmpresa, sienge, desc, descrever }: {
   r: ResultadoLeitor | null; arquivos: ResultadoLeitor[]; tirar: (id: string) => void;
   subindo: boolean; erro: string | null; escolher: (fs: File[]) => void; valor: number | null;
   cand: string | null; usar: (c: Identificacao['candidatos'][number] | null) => void;
   abrir: (id: string, senha: string) => void; abrindo: boolean; erroSenha: string | null;
   sugeridas: OpcoesLancamento['empresas']; mascara?: string; usarEmpresa: (id: string) => void;
   sienge: BuscaSienge['estado'] | null;
+  desc: Record<string, string>; descrever: (id: string, t: string) => void;
 }) {
   const inp = useRef<HTMLInputElement>(null);
   const [sobre, setSobre] = useState(false);
@@ -674,7 +692,9 @@ function ArquivoNota({ r, arquivos, tirar, subindo, erro, escolher, valor, cand,
               <Ic n="anexo" s={22} />
               <span style={{ flex: 1, minWidth: 0 }}><b className="lt-arqn" title={a.anexo.nome}>{a.anexo.nome}</b>
                 <span className="sec peq" style={{ display: 'block' }}>{[a.leitura ? (a.leitura.origem === 'xml' ? `Lido do XML${a.leitura.formato ? ` (${a.leitura.formato})` : ''}` : a.previa ? 'Boleto lido pelo texto; a IA lê o resto' : 'Lido pela IA') : a.pede_senha ? 'Com senha' : 'Guardado, sem leitura',
-                  a.leitura?.tipo ? NOME_TIPO[a.leitura.tipo] : null, arquivos.length > 1 && r?.anexo.id === a.anexo.id ? 'preenche a tela' : null].filter(Boolean).join(' · ')}</span></span>
+                  a.leitura?.tipo ? NOME_TIPO[a.leitura.tipo] : null, arquivos.length > 1 && r?.anexo.id === a.anexo.id ? 'preenche a tela' : null].filter(Boolean).join(' · ')}</span>
+                <input className="lt-in lt-arqd" aria-label={`Descrição de ${a.anexo.nome}`} placeholder="Descrição (opcional)" maxLength={500}
+                  value={desc[a.anexo.id] ?? ''} onChange={e => descrever(a.anexo.id, e.target.value)} /></span>
               <button className="btn t sm" onClick={() => tirar(a.anexo.id)} disabled={subindo}>Tirar</button>
             </div>
           ))}

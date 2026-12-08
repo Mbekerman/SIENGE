@@ -23,7 +23,9 @@ export interface NovoAnexo { k: number; nome: string; tamanho: number; mime: str
 let seq = 1;
 
 /** Lista dos arquivos novos, com a descrição de cada um e o botão de escolher arquivos. */
-export function NovosAnexos({ xs, set, rotulo = 'Adicionar anexo' }: { xs: NovoAnexo[]; set: (f: (xs: NovoAnexo[]) => NovoAnexo[]) => void; rotulo?: string }) {
+export function NovosAnexos({ xs, set, rotulo = 'Adicionar anexo', dica = 'Descrição (ex.: orçamento escolhido, proposta do 2º fornecedor)' }: {
+  xs: NovoAnexo[]; set: (f: (xs: NovoAnexo[]) => NovoAnexo[]) => void; rotulo?: string; dica?: string;
+}) {
   const inp = useRef<HTMLInputElement>(null);
   const muda = (k: number, m: Partial<NovoAnexo>) => set(ys => ys.map(y => (y.k === k ? { ...y, ...m } : y)));
   const pegar = (fs: FileList | null) => {
@@ -42,7 +44,7 @@ export function NovosAnexos({ xs, set, rotulo = 'Adicionar anexo' }: { xs: NovoA
           <div className="pa-cp">
             <div className="pa-nome"><b title={x.nome}>{x.nome}</b><span className="sec peq">{x.erro ? '' : x.id ? tamanho(x.tamanho) : 'Enviando…'}</span></div>
             {x.erro ? <span className="lt-erro peq"><Ic n="warn" s={16} />{x.erro}</span>
-              : <input className="lt-in" aria-label={`Descrição de ${x.nome}`} placeholder="Descrição (ex.: orçamento escolhido, proposta do 2º fornecedor)" maxLength={500}
+              : <input className="lt-in" aria-label={`Descrição de ${x.nome}`} placeholder={dica} maxLength={500}
                   value={x.descricao} onChange={e => muda(x.k, { descricao: e.target.value })} />}
           </div>
           <button className="icb" title="Tirar o arquivo" onClick={() => set(ys => ys.filter(y => y.k !== x.k))}><Ic n="lixo" s={18} /></button>
