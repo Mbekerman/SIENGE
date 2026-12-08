@@ -203,6 +203,12 @@ Um gasto de marketing de R$ 300 mil, com as regras acima, passa pelo gestor de m
 - ✅ O mesmo mecanismo serve para **restringir quem vê**: "Gerais › Pessoal › Folha: só RH e diretoria"; "o sócio externo da SPE X só vê a SPE X".
 - ✅ A medição continua com a aprovação de **2 gestores**, que passa a ser feita no ERP BKM (processo atual da BKM, 6/nov/2026).
 - ✅ Alçadas de reclassificação: idade × valor × acumulado no mês, vale a mais alta (ver [Reclassificação](../financeiro/reclassificacao-e-fechamento.md)).
+- ✅ **Caixa de aprovações no perfil** (Moises, 8/dez/2026): o "Para aprovar" saiu do menu do Financeiro. Cada pessoa tem a sua caixa no perfil: a foto, no canto de cima, mostra um número vermelho com quantos itens esperam a aprovação dela, e o clique abre o menu com os primeiros cinco (fornecedor, valor, tipo e área) e "Abrir a lista" (ou "Ver todos"), a lista completa com a aprovação em lote. Cada item da caixa abre a gaveta dele no próprio módulo: título, previsão e conta recorrente no Financeiro, pedido de compra em Suprimentos.
+- ✅ **Aprovar na gaveta do item** (Moises, 8/dez/2026): em qualquer lista, ao abrir um título, previsão, conta recorrente ou pedido de compra que é a sua vez de aprovar, a gaveta mostra "É a sua vez de aprovar" e os botões **Aprovar** e **Recusar** (e **Pedir ajuste** no título). Título rateado em mais de uma área sua: aprova uma parte por vez.
+
+  ![Caixa de aprovações no perfil](../imagens/transversais/desktop-caixa-no-perfil.png)
+  ![Aprovar na gaveta do pedido](../imagens/transversais/desktop-pedido-aprovar-na-gaveta.png)
+- ✅ **As telas se atualizam sozinhas** (Moises, 8/dez/2026): quando entra ou sai algo do **Para aprovar** (lançamento novo, aprovação, recusa, revisão), a tela de quem está com ela aberta mostra a mudança em segundos, sem F5; o mesmo vale para as listas de títulos, previsões, contas e pedidos. Quando o acesso de alguém muda, a tela dessa pessoa se refaz sozinha, e quem entrou antes de ser liberado passa a ver o ERP em até 30 segundos, sem sair e entrar de novo. Se a atualização ao vivo falhar, o Para aprovar continua se relendo a cada minuto e toda tela se relê ao voltar para ela.
 - 🟡 A autorização de pagamento no Sienge continua como o último clique do financeiro, porque não tem API; a aprovação de verdade acontece no ERP BKM.
 
 ## Papéis previstos

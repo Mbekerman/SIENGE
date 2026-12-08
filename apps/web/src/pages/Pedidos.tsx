@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alerta, COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Li, Secao, Tiles, Vazio, type Cor, type CorChip, type Linha } from '../components/Comum';
+import { useDecisao } from '../components/Decisao';
 import { data, dataCurta, dataHora, reais } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
 import { mensagemErro, rpc } from '../lib/supabase';
@@ -98,13 +99,14 @@ function GavetaPedido({ p, fechar, alterar, lancar }: { p: Pedido; fechar: () =>
     onSuccess: () => { for (const k of ['pedidos', 'pedido', 'previsoes', 'aprovacoes']) qc.invalidateQueries({ queryKey: [k] }); setConfirmar(false); },
   });
   const pag = pagDoBanco(d?.pagamento);
+  const dc = useDecisao('pedido', p.id);
   const ativo = p.estado !== 'encerrado' && p.estado !== 'cancelado';
   const pe = confirmar ? <>
     {encerrar.error ? <span className="lt-erro"><Ic n="warn" s={18} />{mensagemErro(encerrar.error)}</span>
       : <span className="sec peq esp">{p.lancado > 0 ? 'O saldo que sobrou não se usa mais.' : 'Sem nota lançada, o pedido é cancelado.'} As previsões em aberto saem do fluxo de caixa. Não se desfaz.</span>}
     <button className="btn t" onClick={() => { setConfirmar(false); encerrar.reset(); }}>Voltar</button>
     <button className="btn p" onClick={() => encerrar.mutate()} disabled={encerrar.isPending}>{encerrar.isPending ? 'Encerrando…' : p.lancado > 0 ? 'Encerrar o pedido' : 'Cancelar o pedido'}</button>
-  </> : undefined;
+  </> : dc?.pe;
   return (
     <Gaveta titulo={p.fornecedor ?? p.descricao} sub={<Chip t={ESTADO[p.estado][0]} c={ESTADO[p.estado][1]} />} fechar={fechar} pe={pe}>
       {ativo && (p.posso_alterar || (p.estado === 'aprovado' && eu?.escreve)) && !confirmar && (
@@ -118,6 +120,7 @@ function GavetaPedido({ p, fechar, alterar, lancar }: { p: Pedido; fechar: () =>
         <div className="big num">{reais(p.valor)}</div>
         <div className="sec">Pedido {p.numero}{d ? ` · ${data(d.data)}` : ''}</div>
       </div>
+      {!confirmar && dc?.bloco}
       {p.estado === 'aprovacao' && p.aprovado_antes && <Alerta c="at" t="Alterado depois de aprovado: a versão nova espera aprovação. Até lá, as previsões da versão aprovada continuam valendo." />}
       {p.estado === 'recusado' && <Alerta c="cr" t={`Recusado${recusa(d) ? `: ${recusa(d)}` : ''}. Altere o pedido para mandar de novo.`} />}
       {pagaOutro(pag, d?.fornecedor?.documento) && <Alerta c="cr" t={`Paga a outra pessoa, não ao fornecedor: ${pag?.excecao}`} />}

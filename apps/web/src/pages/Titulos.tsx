@@ -2,6 +2,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { AlertaCredorNovo, AlertaCredorPj, AlertaRecebedor, SeloCredorNovo, SeloCredorPj, SeloRecebedor, useCredoresNovos, useCredoresPj, useDivergentes } from '../lib/recebedor';
 import { Alerta, COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Li, Secao, Tiles, Vazio, type Cor, type CorChip, type Linha } from '../components/Comum';
+import { useDecisao } from '../components/Decisao';
 import { data, dataCurta, dataHora, documento, hojeISO, mes, reais } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
 import { mensagemErro, rpc } from '../lib/supabase';
@@ -88,6 +89,7 @@ export function Titulos() {
 }
 
 function GavetaTitulo({ id, fechar }: { id: string; fechar: () => void }) {
+  const dc = useDecisao('titulo', id);
   const q = useQuery({ queryKey: ['titulo', id], queryFn: () => rpc<TituloDetalhe | null>('titulo', { p_id: id }) });
   const t = q.data;
   if (q.isLoading) return <Gaveta titulo="Título" fechar={fechar}><Carregando /></Gaveta>;
@@ -95,8 +97,9 @@ function GavetaTitulo({ id, fechar }: { id: string; fechar: () => void }) {
   if (!t) return <Gaveta titulo="Título" fechar={fechar}><Vazio t="Título não encontrado ou sem acesso." /></Gaveta>;
   const recusa = t.etapa === 'recusado' ? t.aprovacoes.find(a => !a.aprovado) : undefined;
   return (
-    <Gaveta titulo={t.fornecedor} sub={<Chip t={ETAPA[t.etapa][0]} c={ETAPA[t.etapa][1]} />} fechar={fechar}>
+    <Gaveta titulo={t.fornecedor} sub={<Chip t={ETAPA[t.etapa][0]} c={ETAPA[t.etapa][1]} />} fechar={fechar} pe={dc?.pe}>
       <div><div className="big num">{reais(t.valor)}</div>{t.vencimento && <div className="sec">vence {data(t.vencimento)}</div>}</div>
+      {dc?.bloco}
       <RastroBotoes id={t.id} />
       {t.etiquetas.length > 0 && <div className="etq-w">{t.etiquetas.map(x => <span key={x} className="etq">{x}</span>)}</div>}
       <AlertaRecebedor motivos={t.recebedor_divergente} />

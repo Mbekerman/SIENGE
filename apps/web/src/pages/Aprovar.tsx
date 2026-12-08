@@ -3,9 +3,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertaCredorNovo, AlertaRecebedor, SeloCredorNovo, SeloRecebedor, useCredoresNovos, useDivergentes } from '../lib/recebedor';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Alerta, COR, Cab, Carregando, Chip, Colunas, Gaveta, Grupo, Ic, Kv, Tiles, Vazio, type Cor, type CorChip, type Linha } from '../components/Comum';
 import { RastroBotoes } from '../components/Rastro';
+import { enderecoItem } from '../components/Decisao';
 import { data, dataCurta, dataHora, hojeISO, reais } from '../lib/format';
 import { acha, usePagina } from '../lib/navegar';
 import { mensagemErro, rpc } from '../lib/supabase';
@@ -33,12 +34,14 @@ const soma = (l: Aprovacao[]) => l.reduce((s, a) => s + valorVez(a), 0);
 
 export function Aprovar() {
   const pg = usePagina<F>('/aprovar');
-  const q = useQuery({ queryKey: ['aprovacoes'], queryFn: () => rpc<Aprovacao[]>('aprovacoes') });
+  // reserva do tempo real (lib/aoVivo.ts): sem o Realtime, relê a cada 60 s
+  const q = useQuery({ queryKey: ['aprovacoes'], queryFn: () => rpc<Aprovacao[]>('aprovacoes'), refetchInterval: 60_000 });
   const div = useDivergentes();
   const novos = useCredoresNovos();
   const [aviso, setAviso] = useState<string | null>(null);
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const qc = useQueryClient();
+  const nav = useNavigate();
   useEffect(() => { if (!aviso) return; const t = setTimeout(() => setAviso(null), 5000); return () => clearTimeout(t); }, [aviso]);
 
   const todos = (q.data ?? []).filter(a => acha(pg.busca, a.fornecedor, a.descricao, a.area, a.empresa, a.lancado_por));
@@ -90,6 +93,8 @@ export function Aprovar() {
       sub: <>{dt}<Chip t={rotulo(a)[0]} c={rotulo(a)[1]} />{a.area && <span>{a.area}</span>}</>,
     };
   };
+  // o pedido de compra se aprova em Suprimentos (Moises, 8/12/2026): a linha abre a gaveta do pedido lá
+  const abrir = (k: string) => { const a = (q.data ?? []).find(x => chave(x) === k); if (a?.tipo === 'pedido') nav(enderecoItem(a)); else pg.abrir(k); };
   const aberto = todos.find(a => chave(a) === pg.id) ?? (q.data ?? []).find(a => chave(a) === pg.id);
   const vazio = !grupos.some(g => g[3].length);
   return (
@@ -121,7 +126,7 @@ export function Aprovar() {
               )}
               <Colunas cols={COLS} rot={ROT} />
               {grupos.map(([k, nome, cor, it]) => (
-                <Grupo key={k} nome={nome} cor={cor} linhas={it.map(linha)} total={reais(soma(it))} sel={pg.id} abrir={pg.abrir} cols={COLS} fechado={k === 'out' && pg.filtro !== 'out'} />
+                <Grupo key={k} nome={nome} cor={cor} linhas={it.map(linha)} total={reais(soma(it))} sel={pg.id} abrir={abrir} cols={COLS} fechado={k === 'out' && pg.filtro !== 'out'} />
               ))}
             </>}
       </div>

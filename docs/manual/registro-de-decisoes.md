@@ -6,6 +6,8 @@ Decisões do Moises que valem como regra do sistema, da mais recente para a mais
 
 | Data | Decisão | Página |
 | --- | --- | --- |
+| 8/dez/2026 | O Para aprovar sai do menu e vira a caixa de aprovações no perfil de cada pessoa; o pedido de compra se aprova em Suprimentos; a gaveta de qualquer item na vez da pessoa já tem Aprovar e Recusar | [Aprovações](transversais/aprovacoes.md#outras-regras-já-decididas) |
+| 8/dez/2026 | As telas do ERP se atualizam sozinhas, sem F5: o Para aprovar e as listas mostram o que entrou ou saiu em segundos; quem foi liberado entra em até 30 segundos sem sair e entrar | [Aprovações](transversais/aprovacoes.md#outras-regras-já-decididas) |
 | 8/dez/2026 | O gestor que lança dispensa a própria fase de aprovação, em qualquer centro; se a aprovação pede dois gestores juntos, a do outro continua; as outras fases continuam e quem lançou não aprova | [Aprovações](transversais/aprovacoes.md) |
 | 2/dez/2026 | Papéis do piloto do Marketing: uma pessoa lança; uma gestora no Marketing e no PDV - Custo fixo, outra no PDV - Construção e reforma; o diretor financeiro na AF e na AD e o master na AD; no ambiente de teste desde 8/dez | [Aprovações](transversais/aprovacoes.md#alçada-de-pagamento-do-piloto-marketing) |
 | 2/dez/2026 | Cadastro do PJ aberto a todos, com o selo Credor PJ, para lançar despesas que não são salário (reembolso aparece no centro de custo); a remuneração segue secreta na natureza do PJ; as naturezas de pessoal nem aparecem para fornecedor PJ. Substitui a regra de 19/nov (✅ PR #165) | [Aprovações](transversais/aprovacoes.md#pagamento-de-funcionários-pj) |

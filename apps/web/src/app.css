@@ -20,6 +20,24 @@
 .perfil-menu{position:absolute;right:0;top:44px;z-index:70;background:var(--m-card);border-radius:16px;box-shadow:0 2px 6px rgba(0,0,0,.15),0 6px 20px rgba(0,0,0,.1);padding:20px 16px 12px 24px;min-width:260px;display:flex;flex-direction:column;gap:4px}
 .perfil-nome{font-size:16px;line-height:24px}
 .perfil-menu .btn{align-self:flex-end;margin-top:12px}
+/* caixa de aprovações no perfil (Moises, 8/12/2026): contador no avatar e a lista no menu */
+.caixa-n{position:absolute;top:-4px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:#b3261e;color:#fff;font-size:11px;font-weight:500;line-height:18px;text-align:center;pointer-events:none;box-shadow:0 0 0 2px var(--m-bg,#f8fafd)}
+.perfil-menu:has(.caixa){min-width:340px;max-width:calc(100vw - 24px)}
+.caixa{margin:12px -16px 0 -24px;padding:12px 8px 0;border-top:1px solid #dde3ea;display:flex;flex-direction:column}
+.caixa-t{display:flex;align-items:center;gap:8px;padding:0 16px 6px;font-size:14px;font-weight:500;color:#1f1f1f}
+.caixa-c{margin-left:auto;background:#c2e7ff;color:#001d35;border-radius:8px;padding:0 8px;font-size:12px;line-height:20px}
+.caixa-v{padding:0 16px 4px}
+.caixa-i{display:grid;grid-template-columns:1fr auto;column-gap:12px;padding:8px 16px;border-radius:12px;color:inherit;text-decoration:none}
+.caixa-i:hover,.caixa-i:focus-visible{background:#e9eef6;outline:none}
+.caixa-a{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caixa-b{font-size:14px;text-align:right}
+.caixa-s{grid-column:1/-1;font-size:12px;color:#444746;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.caixa-todos{align-self:flex-start;margin:4px 8px 0;padding:8px 8px;border-radius:20px;color:#0b57d0;font-size:14px;font-weight:500;text-decoration:none}
+.caixa-todos:hover{background:#e9eef6}
+/* decisão na gaveta do próprio item */
+.dec-vez{display:flex;gap:8px;align-items:flex-start;padding:12px 16px;border-radius:12px;background:#d3e3fd;color:#041e49;font-size:14px;line-height:20px}
+.dec-vez svg{flex:none;margin-top:1px}
+.dec-ok{display:flex;gap:8px;align-items:center;padding:12px 16px;border-radius:12px;background:#c4eed0;color:#146c2e;font-size:14px}
 
 /* abas como links (no protótipo eram botões) */
 .f-abas a{display:inline-flex;align-items:center;height:32px;padding:0 16px;border-radius:8px;border:1px solid #c4c7c5;background:#fff;font-size:14px;font-weight:500;color:var(--m-on-var);white-space:nowrap;text-decoration:none}
