@@ -215,6 +215,13 @@ Um gasto de marketing de R$ 300 mil, com as regras acima, passa pelo gestor de m
 
 ✅ Decidida pelo Moises em 14/nov/2026; no banco desde o PR #14.
 
+**Quem faz o quê no piloto** (Moises, 2/dez/2026; no ar no ambiente de teste em 8/dez/2026):
+
+- Uma pessoa do Marketing lança, só no Marketing e nos dois centros do PDV.
+- Uma gestora aprova o **Marketing** e o **PDV - Custo fixo**; outra gestora aprova o **PDV - Construção e reforma**.
+- O diretor financeiro fica na **AF** e na **AD**, e o master também na **AD**. Como a mesma pessoa não aprova duas fases do mesmo título, acima de R$ 50 mil o diretor financeiro aprova uma fase e o master a outra.
+- O piloto tem 3 centros (Marketing e os dois do PDV) e 39 divisões, com o plano de naturezas novo (217 naturezas em 28 grupos).
+
 - **Onde vale:** no piloto, Marketing. A alçada vale para todo título a pagar e toda previsão lançada à mão, em todo centro de custo.
 - ✅ **Nada é aprovado sem aprovador** (Moises, 18/nov/2026): centro sem gestor da área e sem faixas próprias **não aprova sozinho**. Ele segue as faixas gerais; a fase do gestor, que o centro não tem, vai ao **master**, com aviso de falta de aprovadores. Antes, o título desse centro ficava fora da alçada e a previsão nascia aprovada.
 - ✅ **Imposto, sócios e linha sem centro também passam por aprovação** (Moises, 18/nov/2026), em qualquer valor:
@@ -340,6 +347,7 @@ O item **Admin** do menu tem sete seções. A seção Etapa dos núcleos, que ap
 - **Tudo o que o master faz vale na hora**, sem aprovação. Ele escolhe, tipo a tipo, quais mudanças de acesso pedidas pelo administrador precisam de aprovação; todas começam exigindo.
 - **O administrador é o TI e não aprova nada.** Ele não entra na AF, na AO, na AD, como gestor ou diretor da área, nos aprovadores de acesso nem no grupo de sucessão.
 - **Usuários:** o usuário novo **nasce inativo**; o administrador pede a ativação, aprovada conforme o nível do papel (abaixo). Papel e contador mudam por pedido aprovado ou pelo master. Login, desativar, reativar, apagar e usuário de sucessão: só o master. Ninguém muda o próprio cadastro, nem o master (Moises, 14/nov/2026, 21h; antes "nasce como leitura").
+  - ✅ **Entrar pela primeira vez não dá acesso a nada.** Quem entra no ERP com o Google da BKM pela primeira vez vê a tela vazia: o login sozinho não cria o usuário nem libera núcleo, centro ou papel. Depois desse primeiro login, o TI cadastra a pessoa e pede a ativação, aprovada como acima. Por isso, quem vai usar o sistema precisa entrar uma vez antes de ser liberado (visto na implantação do piloto do Marketing, 8/dez/2026).
 - **AF, AO e AD:** só com a aprovação do master.
 - **Quem aprova cada nível de papel** (o master configura): para leitura, analista, gestor, diretor, contador, gestor da área e diretor da área, o master escolhe entre **Nenhuma** (vale na hora), **Delegado** (basta um dos delegados que ele escolheu), **Lista** (todos os aprovadores de acesso) ou **Master** (só ele). Valores iniciais: leitura e analista no Delegado; gestor, contador e as áreas na Lista; diretor no Master.
 - **O master sempre basta:** um voto dele aprova qualquer pedido de acesso; num título, aprova de uma vez todas as fases de aprovação que faltam (exceção à regra de uma fase por pessoa); numa reclassificação, aprova sozinho. Quem lançou ou pediu não aprova, nem o master.
