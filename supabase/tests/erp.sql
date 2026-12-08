@@ -6881,6 +6881,63 @@ select pg_temp.sis();
 select pg_temp.ok(erp.previsao_aprovada('68000000-0000-0000-0000-0000000000f1'), 'previsão: do centro sem gestor, aprovada só pelo master');
 select pg_temp.volta();
 rollback to savepoint sem_aprovador;
+-- o gestor que lança dispensa a própria vaga (Moises, 8/12/2026: "Qualquer um que o gestor lançar")
+savepoint gestor_lanca;
+select pg_temp.sis();
+select pg_temp.ok(erp._gestor_dispensado('{AREA,AF}', :'cc_mkt', :'gestor')
+                  and not erp._gestor_dispensado('{AREA}', :'cc_mkt', :'gestor')
+                  and not erp._gestor_dispensado('{AREA,AF}', :'cc_mkt', :'analista')
+                  and not erp._gestor_dispensado('{AF,AD}', :'cc_mkt', :'gestor')
+                  and not erp._gestor_dispensado('{AREA,AF}', null, :'gestor'),
+  'gestor que lança: a vaga do gestor sai só quando quem lançou é gestor do centro e sobra outra fase');
+-- S-158: com duas vagas de gestor, só a do autor sai; a segunda continua (aqui sem outro gestor: vai ao master)
+select pg_temp.ok(erp._sem_uma_area('{AREA,AREA,AF}') = '{AREA,AF}' and erp._sem_uma_area('{AF,AREA}') = '{AF}'
+                  and erp._sem_uma_area('{AF}') = '{AF}'
+                  and erp._vagas_sem_gente('{AREA,AREA,AF}', :'cc_mkt', :'gestor') = '{AREA}',
+  'gestor que lança: numa faixa com duas vagas de gestor, só a dele sai (S-158)');
+-- S-159: gestor que é AD com a marca de aprovar o próprio não fica sozinho numa faixa {AREA, AD}
+savepoint s159;
+insert into erp.listas_financeiro (lista, user_id, aprova_proprio) values ('AD', :'gestor', true);
+select pg_temp.ok(not erp._gestor_dispensado('{AREA,AD}', :'cc_mkt', :'gestor')
+                  and erp._gestor_dispensado('{AREA,AF}', :'cc_mkt', :'gestor')
+                  and 'AREA' = any (erp._vagas_sem_gente('{AREA,AD}', :'cc_mkt', :'gestor')),
+  'gestor que lança: sendo AD com aprova_proprio, a vaga do gestor não sai se só sobraria a AD dele (S-159)');
+rollback to savepoint s159;
+select pg_temp.ok((select 'AREA' = any (fases) and gestor_lancou is null from erp.previsao_alcadas
+                    where previsao_id = '68000000-0000-0000-0000-0000000000a1' and divisao_id is null),
+  'gestor que lança: lançada pelo analista, a previsão continua com a vaga do gestor');
+select pg_temp.como(:'gestor');
+insert into erp.previsoes (id, empresa_id, origem, nucleo_economico_id, centro_custo_id, natureza_id, competencia, data_prevista, valor, descricao)
+values ('68000000-0000-0000-0000-0000000000e9', :'spe', 'manual', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), '2026-09-01', '2026-09-21', 100, 'Lançada pelo gestor');
+select pg_temp.sis();
+select pg_temp.ok((select not ('AREA' = any (fases)) and cardinality(fases) >= 1 and gestor_lancou = :'gestor'::uuid
+                          and not falta_aprovadores and vagas_sem_gente = '{}'
+                     from erp.previsao_alcadas where previsao_id = '68000000-0000-0000-0000-0000000000e9' and divisao_id is null)
+                  and not exists (select 1 from erp.eventos where tipo = 'alcada_falta_aprovadores' and registro = '68000000-0000-0000-0000-0000000000e9'),
+  'gestor que lança: a previsão dele vai direto às outras fases, sem ir ao master');
+select pg_temp.como(:'gestor');
+select pg_temp.falha($$select erp.decidir_previsao('68000000-0000-0000-0000-0000000000e9', true)$$,
+  'gestor que lança: continua sem aprovar a própria previsão');
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_previsao('68000000-0000-0000-0000-0000000000e9', true) = 'aprovado',
+  'gestor que lança: a AF sozinha aprova a previsão do gestor');
+-- título avulso lançado pelo gestor, pelas faixas
+select pg_temp.como(:'gestor');
+insert into erp.titulos (id, empresa_id, tipo, pessoa_id, emissao, competencia, valor) values
+  ('82000000-0000-0000-0000-0000000008e1', :'spe', 'avulso', '10000000-0000-0000-0000-000000000007', '2026-09-05', '2026-09-01', 100);
+insert into erp.parcelas (titulo_id, numero, vencimento, valor) values ('82000000-0000-0000-0000-0000000008e1', 1, '2026-09-20', 100);
+insert into erp.titulo_rateios (titulo_id, nucleo_economico_id, centro_custo_id, natureza_id, percentual)
+values ('82000000-0000-0000-0000-0000000008e1', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
+select erp.confirmar_titulo('82000000-0000-0000-0000-0000000008e1');
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(not ('AREA' = any (fases)) and gestor_lancou = :'gestor'::uuid and not falta_aprovadores)
+                     from erp.titulo_alcadas where titulo_id = '82000000-0000-0000-0000-0000000008e1'),
+  'gestor que lança: o título dele vai sem a vaga do gestor, com a marca de quem lançou');
+select pg_temp.como(:'gestor');
+select pg_temp.falha($$select erp.decidir_titulo('82000000-0000-0000-0000-0000000008e1', true)$$,
+  'gestor que lança: continua sem aprovar o próprio título');
+select pg_temp.volta();
+rollback to savepoint gestor_lanca;
 select pg_temp.erro_igual($$select erp.decidir_previsao('68000000-0000-0000-0000-0000000000a1', true)$$,
   'A previsão já foi aprovada', 'previsão: aprovada não se decide de novo');
 
@@ -10329,7 +10386,7 @@ select pg_temp.como(:'analista');
 select pg_temp.erro_igual($$insert into erp.documentos_fiscais (empresa_id, emitente_id, compromisso_id, tipo, numero, emissao, competencia, valor_bruto)
   values ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000005', '61000000-0000-0000-0000-0000000000c3', 'nfse', 'R99', '2027-01-05', '2027-01-01', 500)$$,
   'O contrato é de outro fornecedor', 'rito: nota de outro fornecedor não se prende à conta');
--- sem gente na vaga: o gestor que lança não aprova a própria nota, e a vaga vai ao master
+-- o gestor que lança não aprova a própria nota: a vaga do gestor sai da alçada (Moises, 8/12/2026)
 select pg_temp.como(:'gestor');
 insert into erp.documentos_fiscais (id, empresa_id, emitente_id, compromisso_id, tipo, numero, emissao, competencia, valor_bruto) values
   ('70000000-0000-0000-0000-0000000c0022', :'spe', '10000000-0000-0000-0000-000000000007', '61000000-0000-0000-0000-0000000000c3', 'nfse', 'R22', '2027-04-05', '2027-04-01', 500);
@@ -10337,10 +10394,12 @@ insert into erp.documento_rateios (documento_id, nucleo_economico_id, centro_cus
   ('70000000-0000-0000-0000-0000000c0022', :'ne_vm', :'cc_mkt', pg_temp.nat('05.01.04'), 100);
 select erp.lancar_documento('70000000-0000-0000-0000-0000000c0022', array['2027-04-20']::date[]) as r22 \gset
 select pg_temp.sis();
-select pg_temp.ok((select fases = '{AREA,AF}' and compromisso_id is not null and falta_aprovadores and vagas_sem_gente = '{AREA}'
+-- (desde 8/12/2026: o gestor que lança dispensa a própria vaga; sobra o AF, e nada vai ao master)
+select pg_temp.ok((select fases = '{AF}' and compromisso_id is not null and not falta_aprovadores and vagas_sem_gente = '{}'
+                          and gestor_lancou = :'gestor'::uuid
                      from erp.titulo_alcadas where titulo_id = :'r22')
-                  and exists (select 1 from erp.eventos where tipo = 'alcada_falta_aprovadores' and registro = :'r22'),
-  'rito: sem gestor que possa aprovar (o único lançou), a vaga vai ao master com o aviso');
+                  and not exists (select 1 from erp.eventos where tipo = 'alcada_falta_aprovadores' and registro = :'r22'),
+  'rito: o gestor que lança dispensa a vaga do gestor (fica o AF, sem ir ao master)');
 select pg_temp.volta();
 -- divisão fora do rateio da conta
 select pg_temp.sis(); insert into erp.divisoes (id, centro_custo_id, nome) values ('8d000000-0000-0000-0000-0000000000c1', :'cc_mkt', 'Divisão do rito'); select pg_temp.volta();
@@ -11626,6 +11685,20 @@ select pg_temp.erro_igual($$select erp.decidir_compromisso('6b000000-0000-0000-0
   'Você não tem vaga a aprovar neste pedido agora', 'alçada do pedido: uma vaga por pessoa na alçada');
 select pg_temp.como(:'gestor');
 select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000d2', true) = 'aprovado', 'alçada do pedido: o gestor completa');
+-- o gestor que lança o pedido dispensa a própria vaga (Moises, 8/12/2026)
+savepoint sp_gestor_pedido;
+select pg_temp.como(:'gestor');
+select pg_temp.ped('6b000000-0000-0000-0000-0000000000e9', 1500, '05.01.04', '10000000-0000-0000-0000-000000000008', :'spe', :'ne_vm', :'cc_mkt');
+set constraints all immediate; set constraints all deferred;
+select pg_temp.sis();
+select pg_temp.ok((select bool_and(fases = '{AF}' and gestor_lancou = :'gestor'::uuid and not falta_aprovadores)
+                     from erp.pedido_alcadas where compromisso_id = '6b000000-0000-0000-0000-0000000000e9'),
+  'gestor que lança: o pedido dele vai sem a vaga do gestor (fica a AF)');
+select pg_temp.como(:'contador');
+select pg_temp.ok(erp.decidir_compromisso('6b000000-0000-0000-0000-0000000000e9', true) = 'aprovado',
+  'gestor que lança: a AF sozinha aprova o pedido do gestor');
+select pg_temp.volta();
+rollback to savepoint sp_gestor_pedido;
 -- o pedido encerrado continua na soma dos 30 dias
 select pg_temp.como(:'analista');
 update erp.compromissos set situacao = 'encerrado' where id = '6b000000-0000-0000-0000-0000000000d1';
